@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="ShikkhaSetu school management and student progress system.">
+    <title>ShikkhaSetu | School Management</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/app.js" defer></script>
+</head>
+<body>
+    <section id="login-screen" class="login-screen">
+        <div class="login-decoration" aria-hidden="true"></div>
+        <div class="login-card">
+            <a class="brand login-brand" href="/">
+                <span class="brand-mark">S</span>
+                <span><strong>ShikkhaSetu</strong><small>School management portal</small></span>
+            </a>
+            <p class="eyebrow">WELCOME BACK</p>
+            <h1>Sign in to your school</h1>
+            <p class="muted">Access academic information and school tools in one place.</p>
+
+            <form id="login-form" class="form-stack">
+                <label>Username
+                    <input name="username" autocomplete="username" required placeholder="Enter your username">
+                </label>
+                <label>Password
+                    <input name="password" type="password" autocomplete="current-password" required placeholder="Enter your password">
+                </label>
+                <button class="button primary full-width" type="submit">Sign in <span aria-hidden="true">→</span></button>
+                <p id="login-error" class="form-error" role="alert"></p>
+            </form>
+
+            <details class="demo-access">
+                <summary>Demo accounts for project evaluation</summary>
+                <div class="demo-account"><strong>Admin</strong><span>admin / Admin123!</span><button type="button" data-fill-demo="admin">Use account</button></div>
+                <div class="demo-account"><strong>Teacher</strong><span>teacher / Teacher123!</span><button type="button" data-fill-demo="teacher">Use account</button></div>
+                <div class="demo-account"><strong>Student</strong><span>student / Student123!</span><button type="button" data-fill-demo="student">Use account</button></div>
+                <p class="tiny muted">Demo credentials are for local coursework only. Change them before any real deployment.</p>
+            </details>
+            <p class="login-footer">Project Work II · School Management System</p>
+        </div>
+    </section>
+
+    <div id="app" class="app-shell" hidden>
+        <aside class="sidebar">
+            <a class="brand" href="#overview" data-page="overview">
+                <span class="brand-mark">S</span>
+                <span><strong>ShikkhaSetu</strong><small>School portal</small></span>
+            </a>
+            <div class="workspace-label">WORKSPACE</div>
+            <nav id="main-nav" class="main-nav" aria-label="Main navigation"></nav>
+            <div class="sidebar-bottom">
+                <div class="profile-mini-avatar" id="profile-avatar">S</div>
+                <div class="profile-mini-copy"><strong id="profile-name">User</strong><small id="profile-role">Role</small></div>
+                <button id="logout-button" class="icon-button" type="button" aria-label="Sign out" title="Sign out">↪</button>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <header class="topbar">
+                <div><p class="eyebrow" id="page-eyebrow">SCHOOL WORKSPACE</p><h1 id="page-title">Overview</h1><p id="page-subtitle" class="subtitle">A clear view of what's happening at school.</p></div>
+                <div class="topbar-right"><span id="backend-status" class="status-pill">Checking connection…</span><div class="topbar-avatar" id="topbar-avatar">S</div></div>
+            </header>
+            <div id="flash-message" class="flash-message" role="status" aria-live="polite" hidden></div>
+            <section id="view" class="view-container" aria-live="polite"></section>
+            <footer class="app-footer">ShikkhaSetu · School Management System · Project Work II</footer>
+        </main>
+    </div>
+</body>
+</html>

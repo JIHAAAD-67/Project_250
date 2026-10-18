@@ -1,0 +1,23 @@
+# Go build files
+/bin/
+/build/
+/dist/
+*.exe
+*.test
+*.out
+
+# Local database
+data/
+*.db
+*.db-shm
+*.db-wal
+
+# Secrets and environment files
+.env
+.env.*
+!.env.example
+
+# Editor and operating system files
+.vscode/
+.idea/
+Thumbs.db
