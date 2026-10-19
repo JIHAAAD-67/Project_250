@@ -13,7 +13,7 @@
 
 ## Abstract
 
-ShikkhaSetu is a browser-based school management application developed with a Go backend, HTML/CSS/JavaScript frontend, and SQLite database. It manages student profiles, classes, subjects, daily attendance, examination marks, and school notices. A transparent Student Support Indicator calculates attendance and average marks from recorded data and reports why a student's values fall below the project's sample thresholds. The project demonstrates HTTP request handling, relational database design, data validation, role-based authorization, and basic software testing. Its scope is limited to a local coursework demonstration and does not claim to be production-ready for a real school.
+ShikkhaSetu is a browser-based school management application developed with a Go backend, HTML/CSS/JavaScript frontend, and SQLite database. It manages student profiles, classes, subjects, daily attendance, examination marks, and school notices. Students see their daily attendance, their Half Yearly and Annual results with the highest mark in the class and their position, homework from their teacher, and their monthly fee status. The project demonstrates HTTP request handling, relational database design, data validation, role-based authorization, and basic software testing. Its scope is limited to a local coursework demonstration and does not claim to be production-ready for a real school.
 
 ## 1. Introduction
 
@@ -66,27 +66,24 @@ Suggested subsections:
 2. Student/class/subject setup.
 3. Attendance entry.
 4. Examination and marks entry.
-5. Student progress report.
+5. Student result page with class highest and position.
 6. Notice board.
 
 ## 9. Algorithm and calculations
 
-Explain the Student Support Indicator in pseudocode:
+Explain how the position in class is calculated, in pseudocode:
 
 ```text
-If attendance records exist:
-    attendance percentage = (present + late) / recorded days * 100
-If marks exist:
-    average mark = average of the recorded subject-mark percentages
-If attendance percentage < 75 or average mark < 40:
-    status = "Needs attention" and list each triggered reason
-Else if neither measure has data:
-    status = "Insufficient data"
-Else:
-    status = "On track"
+totals = each student's total marks for this exam, in this class
+sort totals from highest to lowest
+for each student in that order:
+    if their total equals the previous student's total:
+        give them the previous student's position
+    else:
+        position = their place in the sorted list
 ```
 
-Explain that the thresholds are example project rules. Missing measures do not automatically cause a failing status.
+Explain why students with equal totals share a position, and why the class highest shows only a number and never a name.
 
 ## 10. Testing and results
 
@@ -94,7 +91,7 @@ Add the date you ran `go test -v ./...`, quote the real pass/fail summary, and c
 
 ## 11. Limitations
 
-At minimum, disclose that this is a local, single-instance coursework system; teacher access is not restricted to assigned classes; sessions are in memory; there is no password-reset workflow; and the sample credentials are not for production. Add any limitations you discovered during testing.
+At minimum, disclose that this is a local, single-instance coursework system; teacher access is not restricted to assigned classes; there is no password-reset workflow; the demo runs over plain HTTP on localhost; and the sample credentials are not for production. Add any limitations you discovered during testing.
 
 ## 12. Future work
 

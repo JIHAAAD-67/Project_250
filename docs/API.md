@@ -31,6 +31,10 @@ Request:
 
 A successful response returns `200`, sets the HTTP-only session cookie, and includes a small user object. Invalid credentials return `401` without identifying which field was wrong.
 
+After five failed attempts for the same username inside fifteen minutes, that username is locked for fifteen minutes and further attempts return `429` until the lock expires. A correct password clears the counter, so an ordinary typo never builds up towards a lockout.
+
+The session itself is a row in the `sessions` table, so it keeps working after the server restarts. Logging out deletes that row, which makes a copied cookie useless straight away.
+
 ### `GET /api/me` — any signed-in user
 
 Returns the signed-in user's ID, username, name, role, and linked student ID where applicable.
@@ -74,19 +78,26 @@ Create request:
 
 ```json
 {
-  "student_code":"STU-007",
   "full_name":"Example Student",
   "roll_number":7,
   "class_id":1,
-  "date_of_birth":"2012-04-10",
-  "username":"student007",
+  "date_of_birth":"2019-04-10",
+  "father_name":"Example Father",
+  "mother_name":"Example Mother",
+  "guardian_phone":"01700000000",
   "password":"ChangeThis123"
 }
 ```
 
-`date_of_birth` can be an empty string. The initial password must be at least eight characters. A duplicate username, student code, or roll number in the same class returns a conflict response.
+There is no `student_code` and no `username` in the request. The server generates both inside the same transaction that creates the records, so two administrators registering at the same moment can never be given the same ones, and returns them:
 
-Update body contains `student_code`, `full_name`, `roll_number`, `class_id`, and `date_of_birth`.
+```json
+{"student_id":"STD-00007","login_id":"std00007","message":"Student registered. Student ID STD-00007, login ID std00007.","student":{...}}
+```
+
+The student signs in with the `login_id` and the password the admin chose. `father_name`, `mother_name` and `guardian_phone` are required; `date_of_birth` may be an empty string. The password must be at least eight characters. A roll number already used in the same class returns `409 Conflict`.
+
+The update body (`PUT /api/students/{id}`) contains `full_name`, `roll_number`, `class_id`, `date_of_birth`, `father_name`, `mother_name` and `guardian_phone`. The student ID and login ID never change.
 
 ## Attendance
 
@@ -113,45 +124,32 @@ Allowed statuses are `present`, `absent`, and `late`. Saving the same student an
 
 ## Exams and marks
 
+Exams are **not created by hand**. Every class has one Half Yearly exam and one Annual exam, which is created automatically the first time marks of that type are saved for the class. There is no `POST /api/exams`.
+
 | Method and route | Allowed role | Purpose |
 |---|---|---|
 | `GET /api/exams` | Any | List exams; students receive exams for their class. |
-| `POST /api/exams` | Admin / Teacher | Create an exam for a class. |
-| `GET /api/marks?exam_id=1&subject_id=1` | Admin / Teacher | Load a mark sheet for the exam's class. |
-| `POST /api/marks/bulk` | Admin / Teacher | Save/update marks for one exam and subject. |
+| `GET /api/marks/sheet?class_id=1&exam_type=half_yearly` | Admin / Teacher | The mark sheet: every student in the class, with one mark per subject. |
+| `POST /api/marks/sheet` | Admin / Teacher | Save the boxes that were filled in. |
+| `GET /api/my-result?exam_type=half_yearly` | Student | The student's marks, the class highest per subject, totals and position. |
 | `GET /api/results` | Any | Staff can review results (optional `class_id` filter); a student receives only their own marks. |
 
-Create exam body:
+The mark sheet reply lists `subjects` once, and each student's `marks` array lines up with it: `marks[0]` is the first subject, and `null` means no mark has been entered yet.
+
+Save body:
 
 ```json
-{"name":"First Term Assessment","class_id":1,"exam_date":"2026-10-16"}
+{"class_id":4,"exam_type":"annual","entries":[{"student_id":1,"subject_id":4,"obtained_marks":78}]}
 ```
 
-Bulk marks body:
+Every subject is marked out of 100. A mark outside 0 to 100, a student who is not in the class, or an unknown subject returns `400` and nothing is saved. Empty boxes are not sent, so they keep whatever they held.
 
-```json
-{
-  "exam_id":1,
-  "subject_id":1,
-  "full_marks":100,
-  "entries":[
-    {"student_id":1,"obtained_marks":75},
-    {"student_id":2,"obtained_marks":84.5}
-  ]
-}
-```
-
-The full-marks value applies to all entries in that request and must be from 1 to 1000. Each student must belong to the class selected for the exam. Blank frontend inputs are skipped; at least one entered mark must be submitted.
-
-## Progress and notices
+## Notices
 
 | Method and route | Allowed role | Purpose |
 |---|---|---|
-| `GET /api/student-progress` | Any | Staff get the progress list (optional `?class_id=1`); student gets only their own status. |
 | `GET /api/notices` | Any | Read the latest notices. |
-| `POST /api/notices` | Admin / Teacher | Publish a title and body. |
-
-The support response includes `attendance_records`, `attendance_percent`, `assessments`, `average_mark`, `needs_attention`, `status`, and `reasons`. An attendance percentage or average mark is `null` until there is data for that measure.
+| `POST /api/notices` | **Admin only** | Publish a title and body. |
 
 ## HTTP status codes used
 
@@ -160,6 +158,23 @@ The support response includes `attendance_records`, `attendance_percent`, `asses
 - `400 Bad Request`: invalid JSON, date, IDs, or field values.
 - `401 Unauthorized`: not signed in or invalid credentials.
 - `403 Forbidden`: the role is not permitted to perform the action.
+- `429 Too Many Requests`: too many failed sign-in attempts for this username. The message says how many minutes remain.
+
+## Student portal endpoints
+
+| Method and path | Who may call it | What it does |
+|---|---|---|
+| `GET /api/my-result?exam_type=half_yearly\|annual` | student | Returns that student's marks for the latest exam of the chosen type, the highest mark in the class for each subject, the totals, and the position in class. `result` is `null` when no such exam has been recorded yet. |
+| `GET /api/homework` | all roles | Assignments. A student receives only their own class's. Staff may narrow with `?class_id=`. |
+| `POST /api/homework` | **teacher only** | Sends an assignment to one class. An admin receives `403`. |
+| `GET /api/fees` | all roles | Twelve months of paid/unpaid. A student always gets their own; staff must pass `?student_id=`. `?year=` defaults to the current year. |
+| `POST /api/fees` | admin, teacher | Marks one month paid or unpaid. A student receives `403`. |
+
+Two permission rules are worth stating plainly, because they are deliberate opposites:
+
+- **Only an admin publishes notices.** Teachers and students read the notice board.
+- **Only a teacher sends homework.** Not even an admin writes assignments.
+
 - `404 Not Found`: requested record does not exist.
 - `409 Conflict`: a uniqueness rule would be violated.
 - `500 Internal Server Error`: unexpected server/database failure.

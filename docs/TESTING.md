@@ -29,11 +29,30 @@ go test -v ./...
 | `TestStudentOnlySeesOwnProfileAndResults` | The demo student receives only STU-001's profile and results. |
 | `TestAdminCanCreateClass` | An administrator can create a valid class and receives HTTP 201. |
 | `TestLoginRejectsWrongPassword` | Invalid credentials receive HTTP 401. |
-| `TestDashboardAndProgressReportLoad` | Dashboard and progress endpoints respond and the seeded student's 68% attendance / 35% average are calculated correctly. |
+| `TestDashboardLoadsForStaffAndStudent` | The staff dashboard counts 6 students and 5 classes; the student dashboard shows STD-00001 in Class 4 with 68% attendance and an average of 38.5 over 8 subject marks. |
 | `TestTeacherCanSaveAndUpdateAttendance` | A teacher can record attendance and change the same student's status for the same date without creating a duplicate. |
-| `TestMarksValidationAndSave` | Marks greater than full marks are rejected; valid marks can be saved. |
-| `TestAdminCreatesStudentAndLinkedLogin` | An admin-created student receives a linked login and can sign in to see their own profile. |
+| `TestMarksValidationAndSave` | The mark sheet has 4 students by 4 subjects; a mark of 101 is rejected, 88 is saved into the right box, and a student cannot open the sheet. |
+| `TestAdminCreatesStudentAndLinkedLogin` | Registration returns the generated STD-00007 and std00007, and the student can sign in with that login ID to see their own profile. |
 | `TestOpenCreatesAndPreservesDemoData` | The schema and fictional demo data are created once and remain stable on a second database open. |
+| `TestOpenRepairsStaleDemoPasswordHash` | A demo account whose stored hash no longer matches the documented password is repaired on startup. |
+| `TestLoginLocksOutAfterRepeatedFailures` | Five wrong passwords for one username lock it, and even the correct password then returns HTTP 429. |
+| `TestSuccessfulLoginClearsEarlierFailures` | A correct password resets the failure counter, so ordinary typos never build up to a lockout. |
+| `TestSessionSurvivesServerRestart` | A cookie issued before the database is closed and reopened still works afterwards. |
+| `TestDeletingStudentRevokesTheirSession` | Deleting an account immediately invalidates the cookie that account was using. |
+| `TestExpiredSessionsAreRejectedAndCleanedUp` | An expired session is refused, and the clean-up routine deletes the row. |
+| `TestLogoutRemovesTheSessionRow` | Logging out deletes the session row, so the old cookie cannot be reused. |
+| `TestStudentIDIsGeneratedInSequence` | After six seeded students the next registrations receive STD-00007/std00007 and STD-00008/std00008, and each login works. |
+| `TestRegistrationRequiresGuardianDetails` | Registering without the parents' names or guardian phone returns HTTP 400. |
+| `TestMyResultShowsClassHighestAndPosition` | The demo student totals 141/400 in the half yearly exam, is 4th of 4, and the class highests are 95, 88, 91 and 93. |
+| `TestMyResultRejectsAnUnknownExamType` | Any exam type other than half yearly or annual returns HTTP 400. |
+| `TestAnnualResultDiffersFromHalfYearly` | Switching the selector really changes the data: 141 for half yearly against 167 for annual. |
+| `TestClassesRunFromOneToFive` | The class list is exactly Class 1 to Class 5. |
+| `TestTeachersCannotCreateExams` | A request to create an exam is refused and no exam is added. |
+| `TestFirstSaveCreatesTheExam` | Saving the first Annual marks for Class 5 creates its Annual Examination automatically. |
+| `TestOnlyAdminCanPublishNotices` | A teacher and a student receive HTTP 403 when posting a notice, the admin receives 201, and both other roles can still read the board. |
+| `TestOnlyTeacherCanSendHomework` | An admin and a student receive HTTP 403 when sending homework; the teacher receives 201. |
+| `TestStudentSeesOnlyTheirOwnClassHomework` | An assignment written for another class never appears in a student's list. |
+| `TestFeeStatusVisibleToStudentAndChangeableByStaff` | A student receives twelve months and cannot change them; a teacher can, and the change is visible to the student. |
 
 ## 3. Manual system tests
 

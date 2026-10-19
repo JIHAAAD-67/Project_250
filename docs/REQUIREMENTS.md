@@ -24,7 +24,7 @@ This is the problem the project is designed to demonstrate. It does not claim to
 | Role | Main capabilities |
 |---|---|
 | Admin | Manage students, classes, and subjects; review school data; access reports. |
-| Teacher | Record attendance, create exams, enter marks, publish notices, review reports. |
+| Teacher | Record attendance, enter Half Yearly and Annual marks, send homework, change fee status, read notices. |
 | Student | Read their own profile, attendance, results, progress, and school notices. |
 
 In this first version, a teacher account has access to all classes and records available to teachers. Per-class and per-subject teacher assignments are not implemented yet. Students' access to their own records is enforced by Go, not only by the browser.
@@ -38,7 +38,7 @@ In this first version, a teacher account has access to all classes and records a
 - **FR-05 Class management:** an admin can add a class/section for an academic year.
 - **FR-06 Subject management:** an admin can add a subject code and name.
 - **FR-07 Attendance:** an admin or teacher can mark present, absent, or late for each student and date; an existing record can be updated.
-- **FR-08 Examination setup:** an admin or teacher can create an exam for a class.
+- **FR-08 Examinations:** every class has one Half Yearly and one Annual exam. Nobody creates exams by hand; a class's exam is created automatically the first time its marks are saved. Staff enter marks by choosing a class and an exam, then filling one box per subject for each student.
 - **FR-09 Marks:** an admin or teacher can enter/update student marks by exam and subject.
 - **FR-10 Notices:** an admin or teacher can publish notices; authenticated users can read them.
 - **FR-11 Progress:** staff can review the calculation and reasons for a student's support status; students can review their own status.

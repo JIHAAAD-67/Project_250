@@ -18,43 +18,41 @@ Choose a demo role through one of the “Use account” shortcuts on the login p
 
 The demo account panel is visible for convenience during coursework evaluation. It is not suitable for production.
 
-## 3. Admin workflow
+## 3. How the pages behave
 
-Recommended setup sequence:
+Every page that needs a class or an exam opens with **Choose the class** or **Choose the exam** selected, and shows no class data until you make a choice. As soon as you choose, the data loads; there is no separate "Load" button and no "All classes" option. Opening a page again always starts from the placeholders.
 
-1. Open **Classes & subjects** and create any classes or subjects needed for the demonstration.
-2. Open **Students** and create a student. A new student requires a unique student code, unique username, initial password, roll number, and class. The system creates the student profile and login together.
-3. Open **Attendance** to review or test attendance with the seeded students.
-4. Open **Exams & marks** to create an exam and save subject marks.
-5. Open **Student progress** to see attendance percentage, average marks, status, and the reason for any warning.
-6. Open **Notice board** to publish an announcement.
+The school has **Class 1 to Class 5**, and four subjects: Bangla, English, Mathematics and Science.
 
-## 4. Teacher workflow
+## 4. Admin workflow
 
-1. Open **Attendance**.
-2. Select a class and date, then choose present, absent, or late for students.
-3. Select **Save attendance**. Only marked students are submitted; unmarked rows are skipped.
-4. Open **Exams & marks**, create an exam if required, choose an exam and subject, enter the full marks and obtained marks, and save.
-5. Publish a notice if needed.
-6. Review **Student progress** to see which rule triggered a student's status.
+1. Open **Students** and register a student: full name, class, roll number, date of birth, father's name, mother's name, guardian phone, and an initial password. You do not type a student ID or a login ID. Both are generated automatically, and after you press **Register student** a green panel shows the **Student ID** (for example `STD-00007`) and the **Student login ID** (for example `std00007`). Give the student the login ID and the password you chose.
+2. In the **Student directory** below the form, choose a class to see its students. Use the search box to narrow the list, **Edit** to change details, or **Delete** to remove a student and their login.
+3. Open **Attendance**, **Exams & marks** and **Monthly fees** exactly as a teacher does (see below).
+4. Open **Notice board** to publish an announcement. Only the admin can publish notices.
+
+## 5. Teacher workflow
+
+1. **Attendance**: choose the class (and change the date if needed). The register appears. Choose present, absent, or late for each student and select **Save attendance**. Unmarked students are skipped.
+2. **Exams & marks**: choose the class, then choose **1. Half Yearly** or **2. Annual**. A grid appears with one row per student and one box per subject, each out of 100. Type the marks and select **Save marks**. Saving again corrects marks instead of duplicating them. You never create an exam: the class's exam is created automatically the first time its marks are saved.
+3. **H.W / Assignment**: choose the class, write a title and the details, and select **Send to class**. Only a teacher can send homework. The class's previous assignments are listed underneath.
+4. **Monthly fees**: choose the class, then the student. Click any month to switch it between Paid and Unpaid.
+5. **Notice board**: read the school's notices. Teachers cannot publish notices.
 
 In this project version, a teacher can access all classes. Assigned-class restrictions are a documented future improvement.
 
-## 5. Student workflow
+## 6. Student workflow
 
-Sign in with the demo student account. The student can view their own attendance history, results, progress summary, and notices. The student menu does not include data-management screens. The backend also enforces the restriction if a student tries to call a staff API directly.
+Sign in with the demo student account (`student` / `Student123!`) or with a generated login ID. The student has six read-only pages:
 
-## 6. Understanding the progress indicator
+- **Dashboard**: name, student ID, login ID, roll, parents' names, date of birth, guardian phone, and attendance percentage.
+- **Attendance**: every recorded day with its weekday and status, plus totals.
+- **Result**: choose **1. Half Yearly** or **2. Annual**, then see each subject's mark, the highest mark in the class for that subject, the total, and the position in class.
+- **H.W / Assignment**: assignments from the teacher, for this student's class only.
+- **Monthly fee**: twelve months, each Paid or Unpaid.
+- **Notice**: announcements from the administration.
 
-The indicator is rules-based:
-
-- Attendance = `(present + late) / total recorded days × 100`.
-- Average marks = the mean of all recorded subject-mark percentages.
-- Below 75% attendance triggers an attendance reason.
-- Below 40% average marks triggers a marks reason.
-- If a measure has no data, the system does not use the absence of data as a failing score.
-
-The seeded Nusrat Jahan demo student has a 68% attendance history and 35% average mark, so the dashboard should show both reasons. The sample figures are synthetic.
+The student menu has no data-management screens, and the backend refuses staff actions even if a student calls the API directly.
 
 ## 7. Safe demo practices
 

@@ -44,8 +44,9 @@ Example: marking attendance.
 | `internal/app/app.go` | Registers routes, stores sessions, checks roles, handles JSON helpers and login/logout. |
 | `internal/app/masterdata.go` | Classes, subjects, and student profile handlers. |
 | `internal/app/academics.go` | Attendance, exams, marks, and results handlers. |
-| `internal/app/reports.go` | Dashboard metrics, notices, and progress reports. |
-| `internal/progress/progress.go` | Pure calculation logic for the support indicator. |
+| `internal/app/reports.go` | Dashboard metrics and notices. |
+| `internal/app/studentportal.go` | The student Result page (class highest and position), homework, and monthly fees. |
+| `internal/progress/progress.go` | Pure calculation logic for the attendance percentage and average marks. |
 | `web/index.html` | Login screen and basic application shell. |
 | `web/css/style.css` | Presentation, layouts, and responsive behavior. |
 | `web/js/app.js` | Calls the API and draws the pages. |
@@ -57,12 +58,12 @@ Go is not class-based in the same way as Java. This project uses Go's idioms: `A
 ## 6. Authentication and authorization
 
 - Passwords are checked using bcrypt.
-- Successful login creates a random 256-bit opaque token. The token is stored server-side in the application's in-memory session map and sent as an HTTP-only, SameSite=Lax cookie.
+- Successful login creates a random 256-bit opaque token. The token is stored server-side as a row in the `sessions` table and sent as an HTTP-only, SameSite=Strict cookie.
 - API handlers obtain the current user from that session and check the allowed roles.
 - A student lookup is restricted to the student ID linked to the logged-in account.
 - The frontend hides navigation items that are not relevant to a role, but that is only a usability feature; backend role checks remain the security boundary.
 
-The cookie is configured for local HTTP use, and sessions live in memory. This is appropriate only for a local demonstration. A public deployment requires HTTPS, secure cookies, durable session storage, CSRF review, rate limiting, auditability, and additional security hardening.
+Sessions are stored in the database, sign-in attempts are rate limited, and the cookie is HttpOnly with SameSite=Strict, which is what defends the API against cross-site request forgery. The cookie's Secure flag is off by default because the demo runs over plain HTTP on localhost; the `-secure` flag turns it on. A public deployment still requires HTTPS itself, password reset and account administration, assigned-class access control, auditability, and backups.
 
 ## 7. Important design decisions
 

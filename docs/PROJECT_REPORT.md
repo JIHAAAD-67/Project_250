@@ -10,7 +10,7 @@
 
 ## Abstract
 
-ShikkhaSetu is a browser-based school management application built with a Go backend, an HTML/CSS/JavaScript frontend, and an SQLite database. It provides a central interface for student profiles, classes, subjects, attendance, examinations, marks, and school notices. The application has three roles—Admin, Teacher, and Student—with backend authorization checks. Its Student Support Indicator calculates attendance and average marks from recorded data and lists the exact threshold that triggered a warning. The project demonstrates HTTP request handling, relational database design, input validation, password hashing, database transactions, and automated testing. It is a local coursework implementation and is not presented as a production-ready system for real student records.
+ShikkhaSetu is a browser-based school management application built with a Go backend, an HTML/CSS/JavaScript frontend, and an SQLite database. It provides a central interface for student profiles, classes, subjects, attendance, examinations, marks, and school notices. The application has three roles—Admin, Teacher, and Student—with backend authorization checks. Students see their daily attendance, their Half Yearly and Annual results with the highest mark in the class and their position, homework from their teacher, and their monthly fee status. The project demonstrates HTTP request handling, relational database design, input validation, password hashing, database transactions, and automated testing. It is a local coursework implementation and is not presented as a production-ready system for real student records.
 
 ## 1. Introduction
 
@@ -41,7 +41,7 @@ When student profiles, attendance records, results, and notices are stored in di
 - Daily attendance entry and attendance history.
 - Exam creation and marks entry/update.
 - Notice publication and viewing.
-- Dashboard and student progress reports.
+- Dashboards, a student Result page with class highest and position, homework, and monthly fee status.
 - SQLite persistence and demo seed data.
 
 ### Excluded from the first version
@@ -53,7 +53,7 @@ Fees and payment processing, payroll, transport, library inventory, parent accou
 | User | Main use cases |
 |---|---|
 | Admin | Create classes and subjects, register/edit/delete students, inspect overview and reports. |
-| Teacher | Record attendance, create exams, enter marks, publish notices, inspect progress. |
+| Teacher | Record attendance, enter Half Yearly and Annual marks, send homework, change fee status. |
 | Student | View their own profile, attendance, results, progress status, and notices. |
 
 The first version gives teacher accounts access to all classes in the demo database. Student-specific data is restricted by the Go backend using the ID linked to the authenticated account.
@@ -89,7 +89,7 @@ flowchart TD
     G --> F
 ```
 
-The entry point is `cmd/server/main.go`. `internal/app` contains route handlers, `internal/database` creates the schema and seeds demo data, and `internal/progress` implements the Student Support Indicator.
+The entry point is `cmd/server/main.go`. `internal/app` contains route handlers, `internal/database` creates the schema and seeds demo data, and `internal/progress` calculates the attendance percentage.
 
 ## 8. Database design
 
@@ -107,36 +107,29 @@ Creating a student involves creating both a login and a profile, so the operatio
 
 See `DATABASE.md` for the complete entity relationship diagram and table descriptions.
 
-## 9. Student Support Indicator algorithm
+## 9. Attendance and result calculations
 
-The indicator is a deterministic algorithm, not an AI model.
+These are deterministic calculations, not an AI model.
 
-- Attendance percentage = `(present days + late days) ÷ total recorded attendance days × 100`.
-- Each subject-mark percentage = `obtained marks ÷ full marks × 100`.
-- Average marks = the arithmetic mean of the recorded subject-mark percentages.
-- Attendance below 75% triggers an attendance reason.
-- Average marks below 40% triggers a marks reason.
-- If neither attendance nor marks exist, status is `Insufficient data`.
+- **Attendance percentage** = `(present days + late days) ÷ total recorded attendance days × 100`. Late counts as attended because the student was in class.
+- **Subject mark**: every subject (Bangla, English, Mathematics, Science) is marked out of 100.
+- **Total** = the sum of the student's subject marks for the chosen exam.
+- **Class highest** = the best mark any student in the same class scored in that subject for that exam. Only the number is shown, never the other student's name.
+- **Position in class** = the student's rank by total among the students of the class who have marks for that exam. Equal totals share a position (standard competition ranking).
 
-Pseudocode:
+Pseudocode for the position:
 
 ```text
-calculate attendance percentage when attendance exists
-calculate average subject-mark percentage when marks exist
-reasons = []
-if recorded attendance percentage < 75:
-    add attendance reason
-if recorded average marks < 40:
-    add marks reason
-if reasons is not empty:
-    status = "Needs attention"
-else if no attendance and no marks:
-    status = "Insufficient data"
-else:
-    status = "On track"
+totals = total marks of every student in the class for this exam
+sort totals from highest to lowest
+for each student in that order (counting from 1):
+    if this total equals the previous student's total:
+        position = previous student's position
+    else:
+        position = the student's place in the order
 ```
 
-The values 75% and 40% are chosen for the course demonstration. They are not asserted to be official school policy. The report shows why a student was flagged instead of returning an unexplained prediction.
+For example, totals of 367, 313, 313 and 235 give positions 1, 2, 2 and 4.
 
 ## 10. Implementation summary
 
@@ -172,7 +165,7 @@ Before submission, run `go test -v ./...` on the project computer after module d
 
 ## 12. Security and limitations
 
-The implementation uses bcrypt, parameterized SQL, server-side role checks, HTTP-only session cookies, request-size limits, database constraints, and basic security headers. However, it is a local learning project, not a production school system. Session state is held in memory; the cookie is configured for local HTTP; there is no rate limiting, password reset, CSRF token workflow, audit history, assigned-class access control, or public deployment hardening. Demo credentials and data are fictional and must not be used with real school information.
+The implementation uses bcrypt, parameterized SQL, server-side role checks, HTTP-only SameSite=Strict session cookies, database-backed sessions, sign-in rate limiting, request-size limits, database constraints, and basic security headers. However, it is a local learning project, not a production school system. The cookie's Secure flag is off by default because the demo runs over plain HTTP on localhost; there is no password reset, audit history, assigned-class access control, or public deployment hardening. Demo credentials and data are fictional and must not be used with real school information.
 
 ## 13. Future improvements
 

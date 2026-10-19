@@ -16,8 +16,9 @@ func TestOpenCreatesAndPreservesDemoData(t *testing.T) {
 		t.Fatalf("first open: %v", err)
 	}
 	assertCount(t, db, `SELECT COUNT(*) FROM students`, 6)
-	assertCount(t, db, `SELECT COUNT(*) FROM exams WHERE name = 'First Term Assessment'`, 1)
-	assertCount(t, db, `SELECT COUNT(*) FROM attendance a JOIN students s ON s.id = a.student_id WHERE s.student_code = 'STU-001'`, 25)
+	assertCount(t, db, `SELECT COUNT(*) FROM exams WHERE exam_type = 'half_yearly'`, 1)
+	assertCount(t, db, `SELECT COUNT(*) FROM exams WHERE exam_type = 'annual'`, 1)
+	assertCount(t, db, `SELECT COUNT(*) FROM attendance a JOIN students s ON s.id = a.student_id WHERE s.student_code = 'STD-00001'`, 25)
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -28,8 +29,9 @@ func TestOpenCreatesAndPreservesDemoData(t *testing.T) {
 	}
 	defer db.Close()
 	assertCount(t, db, `SELECT COUNT(*) FROM students`, 6)
-	assertCount(t, db, `SELECT COUNT(*) FROM exams WHERE name = 'First Term Assessment'`, 1)
-	assertCount(t, db, `SELECT COUNT(*) FROM attendance a JOIN students s ON s.id = a.student_id WHERE s.student_code = 'STU-001'`, 25)
+	assertCount(t, db, `SELECT COUNT(*) FROM exams WHERE exam_type = 'half_yearly'`, 1)
+	assertCount(t, db, `SELECT COUNT(*) FROM exams WHERE exam_type = 'annual'`, 1)
+	assertCount(t, db, `SELECT COUNT(*) FROM attendance a JOIN students s ON s.id = a.student_id WHERE s.student_code = 'STD-00001'`, 25)
 }
 
 func assertCount(t *testing.T, db interface{ QueryRow(string, ...any) *sql.Row }, query string, want int) {
@@ -42,7 +44,6 @@ func assertCount(t *testing.T, db interface{ QueryRow(string, ...any) *sql.Row }
 		t.Fatalf("query %q count = %d, want %d", query, got, want)
 	}
 }
-
 
 func TestOpenRepairsStaleDemoPasswordHash(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "data", "school.db")

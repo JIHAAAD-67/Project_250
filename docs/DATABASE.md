@@ -102,6 +102,18 @@ Stores a name, class, exam date, and the user who created the exam. Exams are un
 
 Stores the obtained and full marks for one student's subject in one exam. `(student_id, subject_id, exam_id)` is unique. A database `CHECK` constraint requires full marks to be positive and obtained marks to be between zero and full marks.
 
+### `homework`
+
+One assignment written by a teacher for one class: `class_id`, `title`, `body`, and `created_by`. Students read only the rows for their own class. Deleting a class removes its assignments (`ON DELETE CASCADE`).
+
+### `fee_status`
+
+One row per student per month: `student_id`, `fee_year`, `fee_month` (1 to 12), and `status` (`paid` or `unpaid`). `UNIQUE(student_id, fee_year, fee_month)` allows the upsert that staff use to flip a month. A month with **no row counts as unpaid**, so a newly registered student needs no rows created up front.
+
+### `sessions`
+
+One row per signed-in browser. `token` is the random value held in the session cookie, `user_id` is the signed-in account, and `expires_at` is stored as UTC RFC3339 text so the stored strings sort correctly. The foreign key uses `ON DELETE CASCADE`, so deleting an account also deletes its sessions and that person is signed out at once. Because sessions are rows rather than memory, restarting the server does not sign everyone out.
+
 ### `notices`
 
 Stores the title, body, author, and creation time for school announcements.
@@ -112,10 +124,12 @@ Each table has an integer primary key named `id`. Foreign keys connect a student
 
 ## 4. Indexes
 
-The schema creates indexes for student class lookup, attendance date lookup, marks by exam/subject, and recent notices. They support common screens and reports.
+The schema creates indexes for student class lookup, attendance date lookup, marks by exam/subject, recent notices, session expiry, homework by class, and fee records by student and year. They support common screens, reports, and the hourly clean-up of expired sessions.
 
 ## 5. Persistence and seed data
 
-On the first run, the app creates the tables and inserts fictional demo accounts, two classes, three subjects, sample students, attendance history, one exam, marks, and notices. Inserts use `INSERT OR IGNORE` or equivalent checks so restarting does not duplicate sample data. The sample student STU-001 has 17 attended days out of 25 (68%) and sample marks averaging 35%; this is used to demonstrate the support indicator.
+On the first run, the app creates the tables and inserts fictional demo accounts, **Class 1 to Class 5**, four subjects (Bangla, English, Mathematics, Science), six sample students in Class 4 and Class 5, attendance history, a Half Yearly and an Annual exam for Class 4 with marks, homework, fee records, and notices. Inserts use `INSERT OR IGNORE` or equivalent checks so restarting does not duplicate sample data. The sample student STD-00001 has 17 attended days out of 25 (68%).
+
+An older database that still has "Class 8" and "Class 9" is upgraded on startup by **renaming** those rows to "Class 4" and "Class 5". Renaming the class row, rather than moving students, keeps every student, exam, mark and attendance record attached to it.
 
 The database persists on disk. Stopping the server does not delete it. Delete `data/school.db` only if a clean demo reset is intended, and only after making a backup if any real work has been saved.

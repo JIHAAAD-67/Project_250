@@ -94,7 +94,7 @@ func TestStudentOnlySeesOwnProfileAndResults(t *testing.T) {
 	if err := json.Unmarshal(studentsResponse.Body.Bytes(), &studentsPayload); err != nil {
 		t.Fatal(err)
 	}
-	if len(studentsPayload.Students) != 1 || studentsPayload.Students[0].StudentCode != "STU-001" {
+	if len(studentsPayload.Students) != 1 || studentsPayload.Students[0].StudentCode != "STD-00001" {
 		t.Fatalf("student could see unexpected profiles: %+v", studentsPayload.Students)
 	}
 
@@ -109,7 +109,7 @@ func TestStudentOnlySeesOwnProfileAndResults(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, result := range resultPayload.Results {
-		if result.StudentCode != "STU-001" {
+		if result.StudentCode != "STD-00001" {
 			t.Fatalf("student saw another student's result: %+v", result)
 		}
 	}
@@ -136,44 +136,44 @@ func TestLoginRejectsWrongPassword(t *testing.T) {
 	}
 }
 
-func TestDashboardAndProgressReportLoad(t *testing.T) {
+func TestDashboardLoadsForStaffAndStudent(t *testing.T) {
 	_, handler := newTestServer(t)
-	cookie := loginForTest(t, handler, "admin", "Admin123!")
-	response := performRequest(handler, http.MethodGet, "/api/dashboard", "", cookie)
+	admin := loginForTest(t, handler, "admin", "Admin123!")
+	response := performRequest(handler, http.MethodGet, "/api/dashboard", "", admin)
 	if response.Code != http.StatusOK {
 		t.Fatalf("dashboard status = %d: %s", response.Code, response.Body.String())
 	}
 	var dashboard struct {
-		TotalStudents            int `json:"total_students"`
-		StudentsNeedingAttention int `json:"students_needing_attention"`
+		TotalStudents int `json:"total_students"`
+		TotalClasses  int `json:"total_classes"`
 	}
 	if err := json.Unmarshal(response.Body.Bytes(), &dashboard); err != nil {
 		t.Fatal(err)
 	}
-	if dashboard.TotalStudents < 1 || dashboard.StudentsNeedingAttention < 1 {
+	// Six demo students, and the school runs Class 1 to Class 5.
+	if dashboard.TotalStudents != 6 || dashboard.TotalClasses != 5 {
 		t.Fatalf("unexpected dashboard summary: %+v", dashboard)
 	}
-	progressResponse := performRequest(handler, http.MethodGet, "/api/student-progress", "", cookie)
-	if progressResponse.Code != http.StatusOK {
-		t.Fatalf("progress status = %d: %s", progressResponse.Code, progressResponse.Body.String())
+
+	student := loginForTest(t, handler, "student", "Student123!")
+	response = performRequest(handler, http.MethodGet, "/api/dashboard", "", student)
+	var studentDashboard struct {
+		Progress StudentProgress `json:"student_progress"`
+		Profile  Student         `json:"profile"`
 	}
-	var progressPayload struct {
-		Students []StudentProgress `json:"students"`
-	}
-	if err := json.Unmarshal(progressResponse.Body.Bytes(), &progressPayload); err != nil {
+	if err := json.Unmarshal(response.Body.Bytes(), &studentDashboard); err != nil {
 		t.Fatal(err)
 	}
-	foundDemo := false
-	for _, item := range progressPayload.Students {
-		if item.StudentCode == "STU-001" {
-			foundDemo = true
-			if item.AttendancePercent == nil || *item.AttendancePercent != 68 || item.AverageMark == nil || *item.AverageMark != 35 || !item.NeedsAttention {
-				t.Fatalf("unexpected demo student's progress: %+v", item)
-			}
-		}
+	item := studentDashboard.Progress
+	// 17 of 25 recorded days attended is 68%. Marks come from two exams of four
+	// subjects each (35+38+32+36 and 41+45+39+42), so the average is
+	// 308 / 8 = 38.5.
+	if item.AttendancePercent == nil || *item.AttendancePercent != 68 ||
+		item.AverageMark == nil || *item.AverageMark != 38.5 || item.Assessments != 8 {
+		t.Fatalf("unexpected demo student's summary: %+v", item)
 	}
-	if !foundDemo {
-		t.Fatal("progress report did not include STU-001")
+	if studentDashboard.Profile.StudentCode != "STD-00001" || studentDashboard.Profile.ClassName != "Class 4" {
+		t.Fatalf("unexpected demo student's profile: %+v", studentDashboard.Profile)
 	}
 }
 
@@ -232,28 +232,73 @@ func TestTeacherCanSaveAndUpdateAttendance(t *testing.T) {
 	}
 }
 
+// sheetPayload is the shape of GET /api/marks/sheet, used by the tests below.
+type sheetPayload struct {
+	Exam     *Exam      `json:"exam"`
+	Subjects []Subject  `json:"subjects"`
+	Students []SheetRow `json:"students"`
+}
+
+func loadSheet(t *testing.T, handler http.Handler, cookie *http.Cookie, classID int64, examType string) sheetPayload {
+	t.Helper()
+	response := performRequest(handler, http.MethodGet,
+		"/api/marks/sheet?class_id="+jsonNumber(classID)+"&exam_type="+examType, "", cookie)
+	if response.Code != http.StatusOK {
+		t.Fatalf("mark sheet status = %d: %s", response.Code, response.Body.String())
+	}
+	var payload sheetPayload
+	if err := json.Unmarshal(response.Body.Bytes(), &payload); err != nil {
+		t.Fatal(err)
+	}
+	return payload
+}
+
 func TestMarksValidationAndSave(t *testing.T) {
 	application, handler := newTestServer(t)
 	cookie := loginForTest(t, handler, "teacher", "Teacher123!")
-	var examID, subjectID, studentID int64
-	if err := application.db.QueryRow(`SELECT id FROM exams ORDER BY id LIMIT 1`).Scan(&examID); err != nil {
+	var classID, subjectID, studentID int64
+	if err := application.db.QueryRow(`SELECT class_id, id FROM students WHERE student_code = 'STD-00001'`).Scan(&classID, &studentID); err != nil {
 		t.Fatal(err)
 	}
 	if err := application.db.QueryRow(`SELECT id FROM subjects WHERE code = 'MATH'`).Scan(&subjectID); err != nil {
 		t.Fatal(err)
 	}
-	if err := application.db.QueryRow(`SELECT id FROM students WHERE student_code = 'STU-001'`).Scan(&studentID); err != nil {
-		t.Fatal(err)
+
+	// The grid: four demo students in the class, four subject boxes each.
+	sheet := loadSheet(t, handler, cookie, classID, "half_yearly")
+	if sheet.Exam == nil || len(sheet.Subjects) != 4 || len(sheet.Students) != 4 {
+		t.Fatalf("unexpected sheet: exam=%v subjects=%d students=%d", sheet.Exam, len(sheet.Subjects), len(sheet.Students))
 	}
-	invalidBody := `{"exam_id":` + jsonNumber(examID) + `,"subject_id":` + jsonNumber(subjectID) + `,"full_marks":100,"entries":[{"student_id":` + jsonNumber(studentID) + `,"obtained_marks":101}]}`
-	invalidResponse := performRequest(handler, http.MethodPost, "/api/marks/bulk", invalidBody, cookie)
-	if invalidResponse.Code != http.StatusBadRequest {
-		t.Fatalf("out-of-range marks status = %d, want 400: %s", invalidResponse.Code, invalidResponse.Body.String())
+
+	entry := func(mark string) string {
+		return `{"class_id":` + jsonNumber(classID) + `,"exam_type":"half_yearly","entries":[{"student_id":` +
+			jsonNumber(studentID) + `,"subject_id":` + jsonNumber(subjectID) + `,"obtained_marks":` + mark + `}]}`
 	}
-	validBody := `{"exam_id":` + jsonNumber(examID) + `,"subject_id":` + jsonNumber(subjectID) + `,"full_marks":100,"entries":[{"student_id":` + jsonNumber(studentID) + `,"obtained_marks":88}]}`
-	validResponse := performRequest(handler, http.MethodPost, "/api/marks/bulk", validBody, cookie)
-	if validResponse.Code != http.StatusOK {
-		t.Fatalf("valid marks status = %d: %s", validResponse.Code, validResponse.Body.String())
+	if response := performRequest(handler, http.MethodPost, "/api/marks/sheet", entry("101"), cookie); response.Code != http.StatusBadRequest {
+		t.Fatalf("out-of-range marks status = %d, want 400: %s", response.Code, response.Body.String())
+	}
+	if response := performRequest(handler, http.MethodPost, "/api/marks/sheet", entry("88"), cookie); response.Code != http.StatusOK {
+		t.Fatalf("valid marks status = %d: %s", response.Code, response.Body.String())
+	}
+
+	// The saved mark appears in the right box when the sheet is loaded again.
+	sheet = loadSheet(t, handler, cookie, classID, "half_yearly")
+	for column, subject := range sheet.Subjects {
+		if subject.ID != subjectID {
+			continue
+		}
+		for _, row := range sheet.Students {
+			if row.StudentID == studentID && (row.Marks[column] == nil || *row.Marks[column] != 88) {
+				t.Fatalf("Mathematics box = %v, want 88", row.Marks[column])
+			}
+		}
+	}
+
+	// A student may not open the mark sheet at all.
+	student := loginForTest(t, handler, "student", "Student123!")
+	response := performRequest(handler, http.MethodGet, "/api/marks/sheet?class_id="+jsonNumber(classID)+"&exam_type=half_yearly", "", student)
+	if response.Code != http.StatusForbidden {
+		t.Fatalf("student opening the mark sheet = %d, want 403", response.Code)
 	}
 }
 
@@ -275,12 +320,24 @@ func TestAdminCreatesStudentAndLinkedLogin(t *testing.T) {
 		t.Fatal("expected a seeded class")
 	}
 	classID := classPayload.Classes[0].ID
-	body := `{"student_code":"STU-900","full_name":"New Student","roll_number":99,"class_id":` + jsonNumber(classID) + `,"date_of_birth":"","username":"student900","password":"StrongPass123"}`
+	// No student_code is sent: the server generates it in the STD-00001 format.
+	body := `{"full_name":"New Student","roll_number":99,"class_id":` + jsonNumber(classID) + `,"date_of_birth":"","father_name":"Test Father","mother_name":"Test Mother","guardian_phone":"01700000000","password":"StrongPass123"}`
 	created := performRequest(handler, http.MethodPost, "/api/students", body, adminCookie)
 	if created.Code != http.StatusCreated {
 		t.Fatalf("create student status = %d: %s", created.Code, created.Body.String())
 	}
-	studentCookie := loginForTest(t, handler, "student900", "StrongPass123")
+	// The login ID is generated too, and returned so the admin can pass it on.
+	var createdPayload struct {
+		StudentID string `json:"student_id"`
+		LoginID   string `json:"login_id"`
+	}
+	if err := json.Unmarshal(created.Body.Bytes(), &createdPayload); err != nil {
+		t.Fatal(err)
+	}
+	if createdPayload.StudentID != "STD-00007" || createdPayload.LoginID != "std00007" {
+		t.Fatalf("generated IDs = %+v, want STD-00007 / std00007", createdPayload)
+	}
+	studentCookie := loginForTest(t, handler, createdPayload.LoginID, "StrongPass123")
 	profileResponse := performRequest(handler, http.MethodGet, "/api/students", "", studentCookie)
 	var profilePayload struct {
 		Students []Student `json:"students"`
@@ -288,7 +345,8 @@ func TestAdminCreatesStudentAndLinkedLogin(t *testing.T) {
 	if err := json.Unmarshal(profileResponse.Body.Bytes(), &profilePayload); err != nil {
 		t.Fatal(err)
 	}
-	if len(profilePayload.Students) != 1 || profilePayload.Students[0].StudentCode != "STU-900" {
+	// Six students are seeded as STD-00001..STD-00006, so the next one is 7.
+	if len(profilePayload.Students) != 1 || profilePayload.Students[0].StudentCode != "STD-00007" {
 		t.Fatalf("new student's profile is not linked to login: %+v", profilePayload.Students)
 	}
 }

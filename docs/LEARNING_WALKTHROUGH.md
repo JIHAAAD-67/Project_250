@@ -81,7 +81,7 @@ Go returns JSON
 Browser updates the page
 ```
 
-Then draw the Student Support Indicator conditions and give the demo student's 68% attendance and 35% average-mark example.
+Then work through the attendance formula with the demo student's figures: 17 attended days out of 25 recorded days is 68%. Late counts as attended.
 
 ## 10. Practical viva rehearsal
 

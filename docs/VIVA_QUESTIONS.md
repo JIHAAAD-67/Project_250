@@ -5,7 +5,7 @@ Use these answers as a starting point. Practise explaining them in your own word
 ## Project overview
 
 ### 1. What problem does ShikkhaSetu solve?
-It centralizes core school records—students, classes, attendance, examination marks, and notices—and shows an explainable summary of student progress.
+It centralizes core school records—students, classes, attendance, examination marks, and notices—and gives each student a clear view of their own attendance, results, homework and fees.
 
 ### 2. Why did you choose Go for the backend?
 Go is required by our project brief. Its standard `net/http` package provides a clear way to create an HTTP server and handlers, and its static types help organize data structures.
@@ -68,7 +68,7 @@ The server checks a user's role before allowing an action. A student cannot crea
 Browser code runs on the user's device and can be changed or bypassed. The server must enforce the actual permission check.
 
 ### 20. What is a session cookie?
-After login, the browser stores an opaque cookie. The server matches it to a user session on later requests. This version keeps sessions in memory, so restarting the server ends active sessions.
+After login, the browser stores an opaque cookie. The server matches it to a row in the `sessions` table on later requests, so restarting the server does not sign anyone out. Logging out deletes that row, and deleting an account deletes its sessions automatically through `ON DELETE CASCADE`.
 
 ## Algorithms and calculations
 
@@ -81,14 +81,14 @@ Divide the student's obtained marks by full marks and multiply by 100.
 ### 23. How do you calculate average marks?
 Calculate the percentage for each recorded mark and take their arithmetic mean. Each recorded subject-mark percentage has equal weight in this version.
 
-### 24. How does the Student Support Indicator work?
-If attendance is below 75% or average marks are below 40%, it flags the student and lists the exact reason. If there are no records, it reports insufficient data instead of assuming failure.
+### 24. How is a student's position in class worked out?
+`classPosition` in `internal/app/studentportal.go` adds up each student's marks for the chosen exam with `SUM(...) GROUP BY student_id`, sorts the totals from highest to lowest, and walks down the list. Students with equal totals share a position, so totals of 367, 313, 313 and 235 give positions 1, 2, 2 and 4.
 
-### 25. Is this artificial intelligence?
-No. It is a deterministic, rule-based algorithm. It is appropriate here because the rule is transparent and easy to verify; it is not trained on a dataset.
+### 25. How is the "class highest" found without showing other students' marks?
+One query, `MAX(obtained_marks) ... GROUP BY subject_id`, returns only the best number for each subject. No name or student id is sent to the browser, so a student learns the target to aim for without learning who scored it.
 
-### 26. What is the algorithm's time complexity?
-The calculation itself takes O(a + m) time for a student, where `a` is the number of attendance records and `m` is the number of mark records. A full report repeats the calculation for each student, so its total work grows with the total records inspected. A future optimized version could aggregate all students using grouped SQL queries.
+### 26. Why can't a teacher create an exam?
+Every class sits exactly two exams, Half Yearly and Annual, so creating them by hand only invites duplicates and typing mistakes. The exam is created automatically the first time its marks are saved (`saveMarkSheet` calls `chooseExam`, and inserts the exam only when none exists). If an older database does hold two exams of the same type for a class, `chooseExam` picks the one with the most marks, so an empty leftover can never hide real results.
 
 ## Testing and limitations
 
@@ -99,7 +99,7 @@ We included unit tests for the calculation and HTTP integration tests for health
 The Go handler validates the values, and the database has `CHECK` constraints as another integrity layer. Marks below zero or above full marks are rejected.
 
 ### 29. What are the main limitations?
-There is no password reset, fee management, messaging, public deployment, or per-class teacher assignment. Sessions are held in memory and the app's cookie settings are designed for local HTTP use.
+There is no password reset, public deployment, or per-class teacher assignment. The cookie's Secure flag is off by default because the demo runs over plain HTTP on localhost, and the `-secure` flag turns it on.
 
 ### 30. What would you improve next?
 Add formal teacher/class assignments, password reset, durable sessions, HTTPS and secure cookies, rate limiting, audit logs, database backups, exports, and more extensive tests.
@@ -107,9 +107,9 @@ Add formal teacher/class assignments, password reset, durable sessions, HTTPS an
 ## A simple project demonstration sequence
 
 1. Log in as admin and show the overview.
-2. Open Classes & subjects, then register a fictional student.
-3. Log in as teacher and mark attendance.
-4. Create an exam and enter marks.
-5. Show the progress report and explain each displayed reason.
-6. Log in as the student and show that the student can see only their own academic records.
+2. Open Students and register a fictional student. Point out that the student ID and the login ID are generated and shown on the page.
+3. Log in as teacher, choose a class, and mark attendance.
+4. Open Exams & marks, choose a class and Half Yearly, and enter marks in the grid. Explain why there is no "create exam" button.
+5. Log in as the student. Show the Attendance page, then the Result page: choose Half Yearly, then Annual, and explain the class highest and the position.
+6. Show that the student can see only their own records, and that a teacher cannot publish a notice while the admin cannot send homework.
 7. Explain the `students.class_id` foreign key and show the Go method that checks roles.
