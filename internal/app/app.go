@@ -137,6 +137,7 @@ func (a *App) Handler() http.Handler {
 	// Notices. Only an admin may publish one.
 	mux.HandleFunc("GET /api/notices", a.listNotices)
 	mux.HandleFunc("POST /api/notices", a.createNotice)
+	mux.HandleFunc("DELETE /api/notices/{id}", a.deleteNotice)
 	// The student portal: result sheet, homework and monthly fees.
 	mux.HandleFunc("GET /api/my-result", a.getMyResult)
 	mux.HandleFunc("GET /api/homework", a.listHomework)
