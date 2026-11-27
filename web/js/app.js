@@ -718,21 +718,113 @@ async function renderResults() {
     });
 }
 
+
 async function renderNotices() {
     const data = await api("/api/notices");
-    // Only the administration writes notices. Teachers send work to their
-    // own class through the H.W / Assignment page instead.
+
+    // Only admin can publish and delete notices.
     const canPublish = state.user.role === "admin";
-    const cards = data.notices.map((item) => `<article class="notice-card"><h3>${escapeHTML(item.title)}</h3><p>${escapeHTML(item.body)}</p><small>Posted by ${escapeHTML(item.created_by)} · ${escapeHTML(item.created_at)}</small></article>`).join("");
-    view.innerHTML = `${canPublish ? `<section class="panel form-panel"><div class="panel-heading"><h2>Publish a notice</h2><span class="badge blue">Admin only</span></div><form id="notice-form" class="form-stack"><label>Title<input name="title" maxlength="120" required placeholder="Notice title"></label><label>Notice text<textarea name="body" maxlength="3000" required placeholder="Write the announcement clearly..."></textarea></label><div class="form-actions"><button type="submit" class="button primary">Publish notice</button></div></form></section>` : ""}
-        <div class="section-toolbar"><h2>School announcements</h2><span class="badge blue">${data.notices.length} notices</span></div>
-        <div class="notice-cards">${cards || emptyState("No notices yet", "There are no announcements to display.")}</div>`;
+
+    const cards = data.notices.map((item) => `
+        <article class="notice-card">
+            <h3>${escapeHTML(item.title)}</h3>
+            <p>${escapeHTML(item.body)}</p>
+            <small>Posted by ${escapeHTML(item.created_by)} · ${escapeHTML(item.created_at)}</small>
+
+            ${canPublish ? `
+                <div class="form-actions">
+                    <button
+                        type="button"
+                        class="button danger"
+                        data-delete-notice="${item.id}">
+                        Delete
+                    </button>
+                </div>
+            ` : ""}
+        </article>
+    `).join("");
+
+    view.innerHTML = `
+        ${canPublish ? `
+            <section class="panel form-panel">
+                <div class="panel-heading">
+                    <h2>Publish a notice</h2>
+                    <span class="badge blue">Admin only</span>
+                </div>
+
+                <form id="notice-form" class="form-stack">
+                    <label>
+                        Title
+                        <input name="title" maxlength="120" required placeholder="Notice title">
+                    </label>
+
+                    <label>
+                        Notice text
+                        <textarea name="body" maxlength="3000" required placeholder="Write the announcement clearly..."></textarea>
+                    </label>
+
+                    <div class="form-actions">
+                        <button type="submit" class="button primary">Publish notice</button>
+                    </div>
+                </form>
+            </section>
+        ` : ""}
+
+        <div class="section-toolbar">
+            <h2>School announcements</h2>
+            <span class="badge blue">${data.notices.length} notices</span>
+        </div>
+
+        <div class="notice-cards">
+            ${cards || emptyState("No notices yet", "There are no announcements to display.")}
+        </div>
+    `;
+
+    // Publish notice
     byId("notice-form")?.addEventListener("submit", async (event) => {
-        event.preventDefault(); const form = new FormData(event.currentTarget);
-        try { await api("/api/notices", { method: "POST", body: JSON.stringify({ title: form.get("title"), body: form.get("body") }) }); showFlash("Notice published."); await renderNotices(); }
-        catch (error) { showFlash(error.message, "error"); }
+        event.preventDefault();
+
+        const form = new FormData(event.currentTarget);
+
+        try {
+            await api("/api/notices", {
+                method: "POST",
+                body: JSON.stringify({
+                    title: form.get("title"),
+                    body: form.get("body")
+                })
+            });
+
+            showFlash("Notice published.");
+            await renderNotices();
+        } catch (error) {
+            showFlash(error.message, "error");
+        }
+    });
+
+    // Delete notice
+    view.querySelectorAll("[data-delete-notice]").forEach((button) => {
+        button.addEventListener("click", async () => {
+            const id = button.dataset.deleteNotice;
+
+            if (!confirm("Are you sure you want to delete this notice?")) {
+                return;
+            }
+
+            try {
+                await api(`/api/notices/${id}`, {
+                    method: "DELETE"
+                });
+
+                showFlash("Notice deleted successfully.");
+                await renderNotices();
+            } catch (error) {
+                showFlash(error.message, "error");
+            }
+        });
     });
 }
+
 
 // ---- H.W / Assignment ----------------------------------------------------
 // A teacher writes an assignment for one class. Students in that class read it.

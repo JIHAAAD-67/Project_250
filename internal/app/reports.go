@@ -247,3 +247,35 @@ func (a *App) createNotice(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{"notice": item})
 }
+func (a *App) deleteNotice(w http.ResponseWriter, r *http.Request) {
+    if _, ok := a.requireUser(w, r, "admin"); !ok {
+        return
+    }
+
+    id, err := parseID(r.PathValue("id"))
+    if err != nil {
+        writeError(w, http.StatusBadRequest, "invalid_id", "Invalid notice ID.")
+        return
+    }
+
+    result, err := a.db.Exec(`DELETE FROM notices WHERE id = ?`, id)
+    if err != nil {
+        writeError(w, http.StatusInternalServerError, "database_error", "Could not delete notice.")
+        return
+    }
+
+    affected, err := result.RowsAffected()
+    if err != nil {
+        writeError(w, http.StatusInternalServerError, "database_error", "Could not verify notice deletion.")
+        return
+    }
+
+    if affected == 0 {
+        writeError(w, http.StatusNotFound, "notice_not_found", "Notice not found.")
+        return
+    }
+
+    writeJSON(w, http.StatusOK, map[string]string{
+        "message": "Notice deleted successfully.",
+    })
+}
