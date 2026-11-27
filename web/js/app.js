@@ -372,24 +372,57 @@ async function renderStudents() {
 
 // The event handlers for the Students page, kept apart from the markup above.
 function wireStudentPage(students) {
-    byId("directory-class").addEventListener("change", (event) => {
-        state.studentsClassID = event.target.value;
-        renderStudents().catch(handlePageError);
-    });
+   
 
-    // Live search within the chosen class. Every row is plain text, so hiding
-    // rows that do not contain the search term needs no extra API call.
     byId("student-search")?.addEventListener("input", (event) => {
         const term = event.target.value.trim().toLowerCase();
+        const tableBody = view.querySelector("tbody");
+
+        const rows = tableBody
+            ? [...tableBody.querySelectorAll("tr:not(#no-search-results)")]
+            : [];
+
         let shown = 0;
-        view.querySelectorAll("tbody tr").forEach((row) => {
+
+        rows.forEach((row) => {
             const matches = row.textContent.toLowerCase().includes(term);
             row.hidden = !matches;
-            if (matches) shown += 1;
+
+            if (matches) shown++;
         });
+
         const counter = byId("student-count");
-        if (counter) counter.textContent = term ? `${shown} of ${students.length} shown` : `${students.length} students`;
+
+        if (counter) {
+            counter.textContent = term
+                ? `${shown} of ${students.length} shown`
+                : `${students.length} students`;
+        }
+
+        if (!tableBody) return;
+
+        let emptyRow = byId("no-search-results");
+
+        if (shown === 0 && term) {
+            if (!emptyRow) {
+                emptyRow = document.createElement("tr");
+                emptyRow.id = "no-search-results";
+
+                const cell = document.createElement("td");
+                cell.colSpan = 6;
+                cell.textContent = "No matching students. Try another search.";
+                cell.style.textAlign = "center";
+                cell.style.padding = "24px";
+
+                emptyRow.appendChild(cell);
+                tableBody.appendChild(emptyRow);
+            }
+        } else if (emptyRow) {
+            emptyRow.remove();
+        }
     });
+
+    
 
     byId("student-form").addEventListener("submit", async (event) => {
         event.preventDefault();
@@ -440,7 +473,7 @@ function wireStudentPage(students) {
             await renderStudents();
         } catch (error) { showFlash(error.message, "error"); }
     }));
-}
+};
 
 
 async function renderClasses() {
