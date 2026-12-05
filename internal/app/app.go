@@ -143,6 +143,7 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("GET /api/marks/sheet", a.getMarkSheet)
 	mux.HandleFunc("POST /api/marks/sheet", a.saveMarkSheet)
 	mux.HandleFunc("GET /api/results", a.getResults)
+	mux.HandleFunc("GET /api/report-card", a.getReportCard)
 	// Notices. Only an admin may publish one.
 	mux.HandleFunc("GET /api/notices", a.listNotices)
 	mux.HandleFunc("POST /api/notices", a.createNotice)
@@ -155,9 +156,24 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("POST /api/fees", a.setFeeStatus)
 	// Anything that is not an /api/... route is treated as a file request and
 	// served from the web folder: index.html, style.css and app.js.
-	mux.Handle("/", http.FileServer(http.Dir("web")))
+	mux.Handle("/", revalidateFiles(http.FileServer(http.Dir("web"))))
 	// Wrap everything so the security headers are added to every response.
 	return securityHeaders(mux)
+}
+
+// revalidateFiles makes the browser check with the server before reusing its
+// saved copy of index.html, style.css or app.js.
+//
+// Without it, browsers keep those files for a while on their own guess, so
+// after an update a visitor could get the new app.js with the old style.css
+// and see unstyled pages. "no-cache" still allows the saved copy: the browser
+// asks "has it changed since Last-Modified?" and an unchanged file costs only
+// a short 304 reply.
+func revalidateFiles(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-cache")
+		next.ServeHTTP(w, r)
+	})
 }
 
 // securityHeaders is middleware: a function that wraps another handler so it
