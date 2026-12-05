@@ -28,14 +28,15 @@ The school has **Class 1 to Class 5**, and four subjects: Bangla, English, Mathe
 
 1. Open **Students** and register a student: full name, class, roll number, date of birth, father's name, mother's name, guardian phone, and an initial password. You do not type a student ID or a login ID. Both are generated automatically, and after you press **Register student** a green panel shows the **Student ID** (for example `STD-00007`) and the **Student login ID** (for example `std00007`). Give the student the login ID and the password you chose.
 2. In the **Student directory** below the form, choose a class to see its students. Use the search box to narrow the list, **Edit** to change details, or **Delete** to remove a student and their login.
-3. Open **Attendance**, **Exams & marks** and **Monthly fees** exactly as a teacher does (see below).
-4. Open **Notice board** to publish an announcement. Only the admin can publish notices.
+3. Open **Teachers** to register a teacher. Enter their full name, choose a username (lowercase letters, numbers, dots or underscores) and an initial password, then press **Register teacher**. A green panel shows the username; give the teacher that username and the password you chose. The **Teacher directory** below lists every teacher, with **Reset password** for a forgotten password and **Delete** for a teacher who has left. Deleting keeps the attendance, marks and homework they entered.
+4. Open **Attendance**, **Exams & marks** and **Monthly fees** exactly as a teacher does (see below).
+5. Open **Notice board** to publish an announcement. Only the admin can publish notices.
 
 ## 5. Teacher workflow
 
-1. **Attendance**: choose the class (and change the date if needed). The register appears. Choose present, absent, or late for each student and select **Save attendance**. Unmarked students are skipped.
+1. **Attendance**: choose the class (and change the date if needed). The register appears with a status button for each student. Click a student's status to switch it between **Present** and **Absent**; each click is saved at once. A student who is **Not marked** becomes Present on the first click. On a new day, **Mark everyone not yet marked as Present** marks the whole class present, and you then click only the absent students.
 2. **Exams & marks**: choose the class, then choose **1. Half Yearly** or **2. Annual**. A grid appears with one row per student and one box per subject, each out of 100. Type the marks and select **Save marks**. Saving again corrects marks instead of duplicating them. You never create an exam: the class's exam is created automatically the first time its marks are saved.
-3. **H.W / Assignment**: choose the class, write a title and the details, and select **Send to class**. Only a teacher can send homework. The class's previous assignments are listed underneath.
+3. **H.W / Assignment**: choose the class, choose the subject, write a title and the details, and select **Send to class**. Only a teacher can send homework. The class's previous assignments are listed underneath.
 4. **Monthly fees**: choose the class, then the student. Click any month to switch it between Paid and Unpaid.
 5. **Notice board**: read the school's notices. Teachers cannot publish notices.
 
@@ -48,7 +49,7 @@ Sign in with the demo student account (`student` / `Student123!`) or with a gene
 - **Dashboard**: name, student ID, login ID, roll, parents' names, date of birth, guardian phone, and attendance percentage.
 - **Attendance**: every recorded day with its weekday and status, plus totals.
 - **Result**: choose **1. Half Yearly** or **2. Annual**, then see each subject's mark, the highest mark in the class for that subject, the total, and the position in class.
-- **H.W / Assignment**: assignments from the teacher, for this student's class only.
+- **H.W / Assignment**: assignments from the teacher, for this student's class only. Each shows its subject above the title.
 - **Monthly fee**: twelve months, each Paid or Unpaid.
 - **Notice**: announcements from the administration.
 

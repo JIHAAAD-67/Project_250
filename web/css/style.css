@@ -141,6 +141,10 @@ textarea { min-height: 100px; resize: vertical; }
 /* The status is a button for staff, so it needs to look clickable. */
 .fee-month button { cursor: pointer; border: none; }
 .fee-month button:hover { filter: brightness(0.95); }
+.attendance-toggle { min-width: 90px; border: none; cursor: pointer; }
+.attendance-toggle:hover { filter: brightness(0.95); }
+.attendance-toggle:disabled { opacity: 0.6; cursor: wait; }
+.attendance-summary { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
 .panel { min-width: 0; padding: 22px; background: #fff; border: 1px solid var(--border); border-radius: 13px; }
 .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 13px; margin-bottom: 15px; }
 .panel h2 { margin: 0; font-size: 16px; letter-spacing: -.2px; }

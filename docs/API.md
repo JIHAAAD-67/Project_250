@@ -73,6 +73,11 @@ Deletes the server-side session and expires the cookie.
 | `POST /api/students` | Admin | Create student profile and linked login. |
 | `PUT /api/students/{id}` | Admin | Update student profile (username/password are not changed here). |
 | `DELETE /api/students/{id}` | Admin | Delete student, linked login, attendance, and marks. |
+| `PUT /api/students/{id}/password` | Admin | Set a new password for the student's login, revoke their sessions, and clear any sign-in lockout. |
+| `GET /api/teachers` | Admin | List teacher accounts: `id`, `username`, `full_name`, `created_at`. |
+| `POST /api/teachers` | Admin | Register a teacher with a username and initial password. |
+| `PUT /api/teachers/{id}/password` | Admin | Set a new password for a teacher, revoke their sessions, and clear any sign-in lockout. |
+| `DELETE /api/teachers/{id}` | Admin | Delete a teacher's account. Records they entered are kept. |
 
 Create request:
 
@@ -98,6 +103,16 @@ There is no `student_code` and no `username` in the request. The server generate
 The student signs in with the `login_id` and the password the admin chose. `father_name`, `mother_name` and `guardian_phone` are required; `date_of_birth` may be an empty string. The password must be at least eight characters. A roll number already used in the same class returns `409 Conflict`.
 
 The update body (`PUT /api/students/{id}`) contains `full_name`, `roll_number`, `class_id`, `date_of_birth`, `father_name`, `mother_name` and `guardian_phone`. The student ID and login ID never change.
+
+The password-reset body (`PUT /api/students/{id}/password`) contains only `password`, which must be at least 8 characters. The reply repeats the student's `username`, so the admin can read the login ID back to them at the same time. Resetting deletes every session row for that login, so a device left signed in is turned out, and it clears the failed-sign-in counter, so a pupil who locked the account by guessing does not have to wait out the lockout as well. A student record whose login has been removed answers `409 no_login`.
+
+`POST /api/teachers` body:
+
+```json
+{"full_name":"Abdul Karim","username":"karim","password":"FirstPass123"}
+```
+
+The username is trimmed and lower-cased, and must be 3 to 30 characters of lowercase letters, digits, dots or underscores (`400 invalid_username`). It must not already belong to any account, whatever the role (`409 duplicate_username`). The password needs at least 8 characters (`400 weak_password`). The teacher routes only ever act on accounts whose role is `teacher`: sending the admin's or a student's id answers `404 teacher_not_found`. Deleting a teacher keeps their attendance, marks, exams, homework and fee updates, because every column that records who entered something is `ON DELETE SET NULL`; homework they set then shows "Class teacher" as its author.
 
 ## Attendance
 
@@ -165,8 +180,8 @@ Every subject is marked out of 100. A mark outside 0 to 100, a student who is no
 | Method and path | Who may call it | What it does |
 |---|---|---|
 | `GET /api/my-result?exam_type=half_yearly\|annual` | student | Returns that student's marks for the latest exam of the chosen type, the highest mark in the class for each subject, the totals, and the position in class. `result` is `null` when no such exam has been recorded yet. |
-| `GET /api/homework` | all roles | Assignments. A student receives only their own class's. Staff may narrow with `?class_id=`. |
-| `POST /api/homework` | **teacher only** | Sends an assignment to one class. An admin receives `403`. |
+| `GET /api/homework` | all roles | Assignments. A student receives only their own class's. Staff may narrow with `?class_id=`. Each item carries `subject_id`, `subject_code` and `subject_name`; these are `0`/empty for assignments sent before subjects were recorded. |
+| `POST /api/homework` | **teacher only** | Sends an assignment to one class. Body: `class_id`, `subject_id`, `title`, `body`. The subject is required and must exist (`400 invalid_subject`). An admin receives `403`. |
 | `GET /api/fees` | all roles | Twelve months of paid/unpaid. A student always gets their own; staff must pass `?student_id=`. `?year=` defaults to the current year. |
 | `POST /api/fees` | admin, teacher | Marks one month paid or unpaid. A student receives `403`. |
 

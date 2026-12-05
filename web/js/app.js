@@ -15,12 +15,15 @@ const state = {
     homeworkClassID: "",
     studentsClassID: "",
     // The two generated IDs from the latest registration, shown in a panel.
-    lastRegistration: null
+    lastRegistration: null,
+    // The login given to the latest teacher, shown in a panel on Teachers.
+    lastTeacher: null
 };
 
 const pageDetails = {
     overview: ["SCHOOL WORKSPACE", "Overview", "A clear view of what's happening at school."],
     students: ["STUDENT DIRECTORY", "Students", "Manage student profiles and student login accounts."],
+    teachers: ["STAFF DIRECTORY", "Teachers", "Register teachers and manage their login accounts."],
     classes: ["ACADEMIC SETUP", "Classes & subjects", "Organize the classes and subjects used across the school."],
     attendance: ["DAILY REGISTER", "Attendance", "Record attendance and review previous records."],
     exams: ["ACADEMIC RECORDS", "Exams & marks", "Choose a class and an exam, then enter every student's marks."],
@@ -44,6 +47,7 @@ const studentPageDetails = {
 const navByRole = {
     admin: [
         ["overview", "◫", "Overview"], ["students", "♙", "Students"],
+        ["teachers", "♗", "Teachers"],
         ["classes", "▦", "Classes & subjects"], ["attendance", "✓", "Attendance"],
         ["exams", "▤", "Exams & marks"], ["fees", "◧", "Monthly fees"],
         ["notices", "◉", "Notice board"]
@@ -174,6 +178,7 @@ function navigate(page) {
 async function renderCurrentPage() {
     if (state.page === "overview") return renderOverview();
     if (state.page === "students") return renderStudents();
+    if (state.page === "teachers") return renderTeachers();
     if (state.page === "classes") return renderClasses();
     if (state.page === "attendance") return renderAttendance();
     if (state.page === "exams") return renderExams();
@@ -240,7 +245,7 @@ function resetSelections() {
         editingStudent: null, attendanceClassID: "", attendanceDate: todayISO(),
         examClassID: "", examType: "", resultExamType: "",
         feesClassID: "", feesStudentID: "", homeworkClassID: "", studentsClassID: "",
-        lastRegistration: null
+        lastRegistration: null, lastTeacher: null
     });
 }
 
@@ -334,7 +339,7 @@ async function renderStudents() {
         <td>${escapeHTML(item.full_name)}</td><td>${item.roll_number}</td>
         <td>${escapeHTML(item.father_name || "\u2014")}<span class="table-subtext">${escapeHTML(item.mother_name || "")}</span></td>
         <td>${escapeHTML(item.guardian_phone || "\u2014")}<span class="table-subtext">${escapeHTML(item.date_of_birth || "")}</span></td>
-        <td><div class="table-actions"><button class="button ghost small" data-edit-student="${item.id}">Edit</button><button class="button danger small" data-delete-student="${item.id}">Delete</button></div></td>
+        <td><div class="table-actions"><button class="button ghost small" data-edit-student="${item.id}">Edit</button>${item.username ? `<button class="button ghost small" data-reset-password="${item.id}">Reset password</button>` : ""}<button class="button danger small" data-delete-student="${item.id}">Delete</button></div></td>
     </tr>`);
 
     view.innerHTML = `${donePanel}
@@ -372,7 +377,10 @@ async function renderStudents() {
 
 // The event handlers for the Students page, kept apart from the markup above.
 function wireStudentPage(students) {
-   
+    byId("directory-class").addEventListener("change", (event) => {
+        state.studentsClassID = event.target.value;
+        renderStudents().catch(handlePageError);
+    });
 
     byId("student-search")?.addEventListener("input", (event) => {
         const term = event.target.value.trim().toLowerCase();
@@ -464,6 +472,20 @@ function wireStudentPage(students) {
         renderStudents().catch(handlePageError);
         window.scrollTo({ top: 0, behavior: "smooth" });
     }));
+    view.querySelectorAll("[data-reset-password]").forEach((button) => button.addEventListener("click", async () => {
+        const student = students.find((item) => item.id === Number(button.dataset.resetPassword));
+        if (!student) return;
+        // A prompt keeps this in step with the delete confirmation below. The
+        // admin has to read the new password out to the pupil anyway, so there
+        // is nothing to gain by masking it here.
+        const password = window.prompt(`New password for ${student.full_name} (login ${student.username || "none"}) - at least 8 characters.`);
+        // Cancel returns null; an empty string is a real answer the server rejects.
+        if (password === null) return;
+        try {
+            await api(`/api/students/${student.id}/password`, { method: "PUT", body: JSON.stringify({ password }) });
+            showFlash(`Password reset. ${student.full_name} is signed out everywhere and can sign in with the new password.`);
+        } catch (error) { showFlash(error.message, "error"); }
+    }));
     view.querySelectorAll("[data-delete-student]").forEach((button) => button.addEventListener("click", async () => {
         const student = students.find((item) => item.id === Number(button.dataset.deleteStudent));
         if (!student || !window.confirm(`Delete ${student.full_name} and their linked records? This cannot be undone.`)) return;
@@ -476,6 +498,77 @@ function wireStudentPage(students) {
 };
 
 
+// The teacher directory. Admin only: register a teacher and give them login
+// credentials, reset a forgotten password, or remove a teacher who has left.
+async function renderTeachers() {
+    if (state.user.role !== "admin") throw new Error("Only administrators can manage teachers.");
+    const { teachers } = await api("/api/teachers");
+    const done = state.lastTeacher;
+    const donePanel = done ? `
+        <section class="panel registration-done">
+            <div class="panel-heading"><h2>Teacher registered: ${escapeHTML(done.full_name)}</h2><span class="badge green">Saved</span></div>
+            <div class="id-cards">
+                <div class="id-card"><span>Teacher username</span><strong>${escapeHTML(done.username)}</strong></div>
+            </div>
+            <p class="tiny muted">Give the teacher this username and the password you chose. They sign in on the usual sign-in page.</p>
+        </section>` : "";
+    const rows = teachers.map((item) => `<tr>
+        <td><strong>${escapeHTML(item.full_name)}</strong></td>
+        <td>${escapeHTML(item.username)}</td>
+        <td>${escapeHTML((item.created_at || "").slice(0, 10))}</td>
+        <td><div class="table-actions"><button class="button ghost small" data-reset-teacher="${item.id}">Reset password</button><button class="button danger small" data-delete-teacher="${item.id}">Delete</button></div></td>
+    </tr>`);
+
+    view.innerHTML = `${donePanel}
+        <section class="panel form-panel"><div class="panel-heading"><h2>Register a teacher</h2></div>
+            <form id="teacher-form">
+                <div class="form-grid">
+                    <label>Full name<input name="full_name" required maxlength="120" placeholder="Teacher full name"></label>
+                    <label>Username<input name="username" required minlength="3" maxlength="30" placeholder="e.g. karim" autocomplete="off"></label>
+                    <label>Initial password<input name="password" type="password" required minlength="8" placeholder="At least 8 characters" autocomplete="new-password"></label>
+                </div>
+                <div class="form-actions"><button class="button primary" type="submit">Register teacher</button></div>
+                <p class="tiny muted">Usernames use lowercase letters, numbers, dots or underscores, and must not already be in use. Deleting a teacher keeps the attendance, marks and homework they entered.</p>
+            </form>
+        </section>
+        <section class="panel">
+            <div class="panel-heading"><h2>Teacher directory</h2><span class="badge blue">${teachers.length} ${teachers.length === 1 ? "teacher" : "teachers"}</span></div>
+            ${tableShell(["Name", "Username", "Added", "Actions"], rows, "No teachers yet", "Register a teacher using the form above.")}
+        </section>`;
+
+    byId("teacher-form").addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        try {
+            const created = await api("/api/teachers", { method: "POST", body: JSON.stringify({ full_name: form.get("full_name"), username: form.get("username"), password: form.get("password") }) });
+            state.lastTeacher = created.teacher;
+            showFlash(created.message);
+            await renderTeachers();
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        } catch (error) { showFlash(error.message, "error"); }
+    });
+    view.querySelectorAll("[data-reset-teacher]").forEach((button) => button.addEventListener("click", async () => {
+        const teacher = teachers.find((item) => item.id === Number(button.dataset.resetTeacher));
+        if (!teacher) return;
+        const password = window.prompt(`New password for ${teacher.full_name} (username ${teacher.username}) - at least 8 characters.`);
+        if (password === null) return;
+        try {
+            await api(`/api/teachers/${teacher.id}/password`, { method: "PUT", body: JSON.stringify({ password }) });
+            showFlash(`Password reset. ${teacher.full_name} is signed out everywhere and can sign in with the new password.`);
+        } catch (error) { showFlash(error.message, "error"); }
+    }));
+    view.querySelectorAll("[data-delete-teacher]").forEach((button) => button.addEventListener("click", async () => {
+        const teacher = teachers.find((item) => item.id === Number(button.dataset.deleteTeacher));
+        if (!teacher || !window.confirm(`Delete the account of ${teacher.full_name}? They will no longer be able to sign in. Attendance, marks and homework they entered are kept.`)) return;
+        try {
+            await api(`/api/teachers/${teacher.id}`, { method: "DELETE" });
+            state.lastTeacher = null;
+            showFlash("Teacher account deleted.");
+            await renderTeachers();
+        } catch (error) { showFlash(error.message, "error"); }
+    }));
+}
+
 async function renderClasses() {
     if (state.user.role !== "admin") throw new Error("Only administrators can change academic setup.");
     const [classData, subjectData] = await Promise.all([api("/api/classes"), api("/api/subjects")]);
@@ -485,9 +578,18 @@ async function renderClasses() {
         <div class="content-grid">
             <section class="panel"><div class="panel-heading"><h2>Add a class</h2><span class="badge blue">Academic setup</span></div>
                 <form id="class-form" class="form-stack">
-                    <label>Class name<input name="name" required maxlength="50" placeholder="Class 10"></label>
-                    <label>Section<input name="section" required maxlength="20" placeholder="A"></label>
-                    <label>Academic year<input name="academic_year" type="number" min="2000" max="2100" required value="${new Date().getFullYear()}"></label>
+                    <label>Class name<select name="name" required>
+                        <option value="" disabled selected>Choose the class</option>
+                        ${["Class 1", "Class 2", "Class 3", "Class 4", "Class 5"].map((name) => `<option value="${name}">${name}</option>`).join("")}
+                    </select></label>
+                    <label>Section<select name="section" required>
+                        <option value="" disabled selected>Choose the section</option>
+                        ${["A", "B"].map((section) => `<option value="${section}">${section}</option>`).join("")}
+                    </select></label>
+                    <label>Academic year<select name="academic_year" required>
+                        <option value="" disabled selected>Choose the year</option>
+                        ${[-1, 0, 1].map((offset) => new Date().getFullYear() + offset).map((year) => `<option value="${year}">${year}</option>`).join("")}
+                    </select></label>
                     <button class="button primary" type="submit">Create class</button>
                 </form>
                 <p class="tiny muted">Class name, section, and year together must be unique.</p>
@@ -540,7 +642,7 @@ async function renderAttendance() {
             <div class="stats-grid">
                 ${statCard("Attendance", percent == null ? "\u2014" : `${safeNumber(percent)}%`, "Present and late count as attended", "\u2713")}
                 ${statCard("Present", String(count("present")), "days", "\u25eb")}
-                ${statCard("Late", String(count("late")), "days", "\u25f7")}
+                ${count("late") ? statCard("Late", String(count("late")), "days", "\u25f7") : ""}
                 ${statCard("Absent", String(count("absent")), "days", "\u25a6")}
             </div>
             <section class="panel"><div class="panel-heading"><h2>My daily attendance</h2><span class="badge blue">${records.length} days</span></div>
@@ -561,16 +663,13 @@ async function renderAttendance() {
     let records = [];
     if (state.attendanceClassID) {
         records = (await api(`/api/attendance?date=${encodeURIComponent(state.attendanceDate)}&class_id=${encodeURIComponent(state.attendanceClassID)}`)).records;
-        const rows = records.map((record) => `<tr><td><strong>${escapeHTML(record.full_name)}</strong><span class="table-subtext">${escapeHTML(record.student_code)}</span></td><td>${record.roll_number}</td><td><select class="status-select attendance-status" data-student-id="${record.student_id}" aria-label="Attendance for ${escapeHTML(record.full_name)}">
-            <option value="unmarked" ${record.status === "unmarked" ? "selected" : ""}>Not marked</option>
-            <option value="present" ${record.status === "present" ? "selected" : ""}>Present</option>
-            <option value="absent" ${record.status === "absent" ? "selected" : ""}>Absent</option>
-            <option value="late" ${record.status === "late" ? "selected" : ""}>Late</option>
-        </select></td></tr>`);
+        const rows = records.map((record) => `<tr><td><strong>${escapeHTML(record.full_name)}</strong><span class="table-subtext">${escapeHTML(record.student_code)}</span></td><td>${record.roll_number}</td>
+            <td>${attendanceToggle(record)}</td></tr>`);
         register = `
-            <p class="panel-description">Choose present, absent, or late for each student, then save. Unmarked students are skipped rather than accidentally recorded.</p>
+            <p class="panel-description">Click a student's status to switch it between Present and Absent. Each click is saved straight away. A student who is not marked yet becomes Present on the first click.</p>
+            <div class="attendance-summary" id="attendance-summary"></div>
             ${tableShell(["Student", "Roll", "Attendance status"], rows, "No students in this class", "Register students in this class first.")}
-            <div class="form-actions"><button class="button primary" id="save-attendance" type="button" ${rows.length ? "" : "disabled"}>Save attendance</button></div>`;
+            <div class="form-actions"><button class="button primary" id="mark-all-present" type="button" ${rows.length ? "" : "disabled"}>Mark everyone not yet marked as Present</button></div>`;
     }
 
     view.innerHTML = `
@@ -588,17 +687,84 @@ async function renderAttendance() {
         state.attendanceDate = event.target.value || todayISO();
         if (state.attendanceClassID) renderAttendance().catch(handlePageError);
     });
-    byId("save-attendance")?.addEventListener("click", async () => {
-        const entries = [...view.querySelectorAll(".attendance-status")]
-            .map((select) => ({ student_id: Number(select.dataset.studentId), status: select.value }))
-            .filter((item) => item.status !== "unmarked");
-        if (!entries.length) { showFlash("Choose an attendance status before saving.", "error"); return; }
-        try {
-            const result = await api("/api/attendance/bulk", { method: "POST", body: JSON.stringify({ date: state.attendanceDate, records: entries }) });
-            showFlash(`${result.records_saved} attendance record(s) saved.`);
-            await renderAttendance();
-        } catch (error) { showFlash(error.message, "error"); }
+    if (!state.attendanceClassID) return;
+    const toggles = [...view.querySelectorAll(".attendance-toggle")];
+    const saveStatuses = (entries) => api("/api/attendance/bulk", {
+        method: "POST",
+        body: JSON.stringify({ date: state.attendanceDate, records: entries })
     });
+    const updateSummary = () => {
+        const count = (status) => toggles.filter((button) => button.dataset.status === status).length;
+        const late = count("late");
+        byId("attendance-summary").innerHTML = `
+            <span class="badge green">Present ${count("present")}</span>
+            <span class="badge red">Absent ${count("absent")}</span>
+            ${late ? `<span class="badge amber">Late ${late}</span>` : ""}
+            <span class="badge blue">Not marked ${count("unmarked")}</span>`;
+    };
+    updateSummary();
+
+    // Clicking flips the student to the opposite state, like the fee page:
+    // Present becomes Absent, anything else (Absent, Not marked, or an old
+    // Late record) becomes Present. The change is saved at once and the badge
+    // is updated in place, so the page does not jump while a teacher works
+    // down the list.
+    toggles.forEach((button) => button.addEventListener("click", async () => {
+        const next = button.dataset.status === "present" ? "absent" : "present";
+        button.disabled = true;
+        try {
+            await saveStatuses([{ student_id: Number(button.dataset.studentId), status: next }]);
+            setAttendanceToggle(button, next);
+            updateSummary();
+        } catch (error) {
+            showFlash(error.message, "error");
+        } finally {
+            button.disabled = false;
+        }
+    }));
+
+    // A quick start for a new day: everyone not yet marked becomes Present,
+    // and the teacher then clicks only the students who are absent.
+    byId("mark-all-present")?.addEventListener("click", async (event) => {
+        const unmarked = toggles.filter((button) => button.dataset.status === "unmarked");
+        if (!unmarked.length) { showFlash("Every student is already marked for this day."); return; }
+        event.currentTarget.disabled = true;
+        try {
+            const result = await saveStatuses(unmarked.map((button) => ({ student_id: Number(button.dataset.studentId), status: "present" })));
+            unmarked.forEach((button) => setAttendanceToggle(button, "present"));
+            updateSummary();
+            showFlash(`${result.records_saved} student(s) marked Present.`);
+        } catch (error) {
+            showFlash(error.message, "error");
+        } finally {
+            byId("mark-all-present").disabled = false;
+        }
+    });
+}
+
+// The attendance status button for one student in the register. Present and
+// Absent are the two states a teacher sets; "Not marked" means nothing is saved
+// for that day yet, and "Late" only appears on records saved before attendance
+// became a two-way switch.
+const attendanceStatus = {
+    present: { label: "Present", colour: "green" },
+    absent: { label: "Absent", colour: "red" },
+    late: { label: "Late", colour: "amber" },
+    unmarked: { label: "Not marked", colour: "blue" }
+};
+
+function attendanceToggle(record) {
+    const status = attendanceStatus[record.status] ? record.status : "unmarked";
+    return `<button type="button" class="badge ${attendanceStatus[status].colour} attendance-toggle"
+        data-student-id="${record.student_id}" data-student-name="${escapeHTML(record.full_name)}" data-status="${status}"
+        aria-label="Attendance for ${escapeHTML(record.full_name)}: ${attendanceStatus[status].label}. Click to change.">${attendanceStatus[status].label}</button>`;
+}
+
+function setAttendanceToggle(button, status) {
+    button.dataset.status = status;
+    button.className = `badge ${attendanceStatus[status].colour} attendance-toggle`;
+    button.textContent = attendanceStatus[status].label;
+    button.setAttribute("aria-label", `Attendance for ${button.dataset.studentName}: ${attendanceStatus[status].label}. Click to change.`);
 }
 
 async function renderExams() {
@@ -831,8 +997,11 @@ async function renderNotices() {
 // Admins can read everything but do not write assignments: the notice board is
 // their channel.
 async function renderHomework() {
+    // Assignments sent before homework recorded a subject have none; they show
+    // no subject badge rather than a made-up one.
     const homeworkCard = (item) => `
         <article class="notice-card">
+            ${item.subject_name ? `<span class="badge blue">${escapeHTML(item.subject_name)}</span>` : ""}
             <h3>${escapeHTML(item.title)}</h3>
             <p>${escapeHTML(item.body)}</p>
             <small>${escapeHTML(item.created_by)} \u00b7 ${escapeHTML(item.class_name)} ${escapeHTML(item.section)} \u00b7 ${escapeHTML(item.created_at)}</small>
@@ -848,7 +1017,10 @@ async function renderHomework() {
     }
 
     // ---- Teacher: choose the class, then write to it and see what it has ----
-    const classes = (await api("/api/classes")).classes;
+    const [classes, subjects] = await Promise.all([
+        api("/api/classes").then((data) => data.classes),
+        api("/api/subjects").then((data) => data.subjects)
+    ]);
     const chooser = `
         <section class="panel form-panel">
             <div class="panel-heading"><h2>Choose the class</h2><span class="badge blue">Teacher only</span></div>
@@ -863,7 +1035,11 @@ async function renderHomework() {
             <section class="panel form-panel">
                 <div class="panel-heading"><h2>Send an assignment to this class</h2></div>
                 <form id="homework-form">
-                    <label>Title<input name="title" required maxlength="120" placeholder="Mathematics exercise 4.2"></label>
+                    <label>Subject<select name="subject_id" required>
+                        <option value="" disabled selected>Choose the subject</option>
+                        ${subjects.map((subject) => `<option value="${subject.id}">${escapeHTML(subject.name)}</option>`).join("")}
+                    </select></label>
+                    <label>Title<input name="title" required maxlength="120" placeholder="Exercise 4.2"></label>
                     <label>Assignment details<textarea name="body" required maxlength="3000" placeholder="Describe the homework clearly..."></textarea></label>
                     <div class="form-actions"><button class="button primary" type="submit">Send to class</button></div>
                 </form>
@@ -882,7 +1058,12 @@ async function renderHomework() {
         try {
             await api("/api/homework", {
                 method: "POST",
-                body: JSON.stringify({ class_id: Number(state.homeworkClassID), title: form.get("title"), body: form.get("body") })
+                body: JSON.stringify({
+                    class_id: Number(state.homeworkClassID),
+                    subject_id: Number(form.get("subject_id")),
+                    title: form.get("title"),
+                    body: form.get("body")
+                })
             });
             showFlash("Assignment sent to the class.");
             await renderHomework();

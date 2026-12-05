@@ -124,6 +124,15 @@ func (a *App) Handler() http.Handler {
 	mux.HandleFunc("POST /api/students", a.createStudent)
 	mux.HandleFunc("PUT /api/students/{id}", a.updateStudent)
 	mux.HandleFunc("DELETE /api/students/{id}", a.deleteStudent)
+	// A forgotten password is the one account problem a pupil cannot solve
+	// alone, so the admin gets a route that resets it without deleting them.
+	mux.HandleFunc("PUT /api/students/{id}/password", a.resetStudentPassword)
+	// The teacher directory: the admin registers teachers with login
+	// credentials, resets a forgotten password, or removes an account.
+	mux.HandleFunc("GET /api/teachers", a.listTeachers)
+	mux.HandleFunc("POST /api/teachers", a.createTeacher)
+	mux.HandleFunc("PUT /api/teachers/{id}/password", a.resetTeacherPassword)
+	mux.HandleFunc("DELETE /api/teachers/{id}", a.deleteTeacher)
 	// Attendance, exams and marks.
 	mux.HandleFunc("GET /api/attendance", a.getAttendance)
 	mux.HandleFunc("POST /api/attendance/bulk", a.saveAttendance)
