@@ -205,6 +205,7 @@ func migrate(db *sql.DB) error {
 		class_id INTEGER NOT NULL,
 		title TEXT NOT NULL,
 		body TEXT NOT NULL,
+		subject_id INTEGER REFERENCES subjects(id) ON DELETE SET NULL,
 		created_by INTEGER,
 		created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
 		FOREIGN KEY (class_id) REFERENCES classes(id) ON DELETE CASCADE,
@@ -278,6 +279,9 @@ func addMissingColumns(db *sql.DB) error {
 		{"students", "mother_name", "TEXT"},
 		{"students", "guardian_phone", "TEXT"},
 		{"exams", "exam_type", "TEXT NOT NULL DEFAULT 'half_yearly'"},
+		// Homework sent before subjects were recorded keeps an empty subject;
+		// the page simply shows no subject for those assignments.
+		{"homework", "subject_id", "INTEGER REFERENCES subjects(id) ON DELETE SET NULL"},
 	}
 	for _, want := range wanted {
 		exists, err := columnExists(db, want.Table, want.Column)
@@ -589,11 +593,17 @@ func seedDemoData(db *sql.DB) error {
 
 	// One homework message so the student's H.W page is not empty.
 	if _, err := db.Exec(`
-		INSERT INTO homework (class_id, title, body, created_by)
-		SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM homework WHERE title = ? AND class_id = ?)
-	`, class4ID, "Mathematics exercise 4.2", "Complete questions 1 to 10 from exercise 4.2 and bring your notebook to the next class.",
+		INSERT INTO homework (class_id, subject_id, title, body, created_by)
+		SELECT ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM homework WHERE title = ? AND class_id = ?)
+	`, class4ID, subjectIDs["Mathematics"], "Mathematics exercise 4.2", "Complete questions 1 to 10 from exercise 4.2 and bring your notebook to the next class.",
 		teacherID, "Mathematics exercise 4.2", class4ID); err != nil {
 		return fmt.Errorf("seed homework: %w", err)
+	}
+	// A database seeded before homework had a subject already holds this
+	// assignment without one. Fill it in once; a subject set later is kept.
+	if _, err := db.Exec(`UPDATE homework SET subject_id = ? WHERE title = ? AND class_id = ? AND subject_id IS NULL`,
+		subjectIDs["Mathematics"], "Mathematics exercise 4.2", class4ID); err != nil {
+		return fmt.Errorf("set subject on seed homework: %w", err)
 	}
 
 	// Mark the first few months of this year paid for the demo student, so the

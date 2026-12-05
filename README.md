@@ -17,15 +17,17 @@ The implementation is intentionally readable: Go handlers receive HTTP requests,
 - Register students. The **student ID** (STD-00001, STD-00002, ...) and the **student login ID** (std00001, std00002, ...) are both generated automatically and shown on the page straight after registering. The admin only chooses the first password.
 - Record each student's parents' names, date of birth, and guardian phone number.
 - Edit and delete student profiles.
+- Reset a student's forgotten password. The student is signed out of every device and any sign-in lockout is cleared, so they can use the new password straight away.
+- Register teachers on the **Teachers** page, choosing each teacher's username and first password. The teacher directory also resets a teacher's forgotten password and deletes the account of a teacher who leaves; the attendance, marks and homework they entered are kept.
 - Create classes and subjects.
 - Publish school notices. Only the admin can do this.
 - Change any student's monthly fee status.
 - Record attendance and enter marks, the same way a teacher does.
 
 ### Teacher
-- Mark daily attendance as present, absent, or late.
+- Mark daily attendance by clicking each student's status to switch it between Present and Absent, saved at once. **Mark everyone not yet marked as Present** fills in a new day in one click.
 - Enter marks: choose the class, choose **Half Yearly** or **Annual**, and a grid appears with one box per subject for every student. Teachers do not create exams; each class's exam is created automatically the first time its marks are saved.
-- Send homework and assignments to a class. Only a teacher can do this.
+- Send homework and assignments to a class, choosing the subject of each. Only a teacher can do this.
 - Change any student's monthly fee status.
 - Read school notices.
 
@@ -35,10 +37,10 @@ The student portal has six pages:
 | Page | What it shows |
 |---|---|
 | Dashboard | Name, student ID, login ID, class roll, father's and mother's names, date of birth, guardian phone number, and attendance percentage |
-| Attendance | Every recorded day with its date, weekday, and status (Present, Late, or Absent), plus the totals and the attendance percentage |
+| Attendance | Every recorded day with its date, weekday, and status (Present or Absent), plus the totals and the attendance percentage |
 | Result | Choose **Half Yearly** or **Annual**, then see the marks in every subject, the highest mark in the class for each subject, and the student's position in the class |
 | Notice | Announcements from the school administration, read only |
-| H.W / Assignment | Assignments from the teacher of that student's own class, read only |
+| H.W / Assignment | Assignments from the teacher of that student's own class, each labelled with its subject, read only |
 | Monthly Fee | All twelve months of the year, each marked Paid or Unpaid, read only |
 
 Every page that needs a class or an exam opens with **Choose the class** or **Choose the exam** selected and shows no data until a choice is made. There is no "All classes" option anywhere.
@@ -117,7 +119,7 @@ The login page includes “Use account” buttons to fill the demo credentials a
 
 ## How attendance and results are calculated
 
-- **Attendance percentage** = `(days present + days late) / total recorded attendance days × 100`. A late student was still in class, so late counts as attended.
+- **Attendance percentage** = `(days present + days late) / total recorded attendance days × 100`. A late student was still in class, so late counts as attended. New attendance is only Present or Absent; Late appears only on records saved by earlier versions.
 - **Result totals** add up the marks of every subject (Bangla, English, Mathematics, Science), each out of 100.
 - **Class highest** is the best mark any student in the class scored in that subject for that exam.
 - **Position in class** ranks students by their total for that exam. Students with equal totals share a position, so totals of 367, 313, 313 give positions 1, 2, 2, and the next student is 4th.
@@ -195,7 +197,7 @@ Already handled in this version:
 Still outstanding before any real deployment. These are deliberately out of scope for the coursework, not oversights:
 
 - HTTPS itself (certificates and a reverse proxy); `-secure` only sets the cookie flag.
-- Shared demo accounts, and no password-reset or account-administration workflow.
+- Shared demo accounts. An admin can reset a student's or a teacher's password, but nobody can reset their own, and there is no workflow for the admin login itself.
 - Teachers can see all school records rather than only their assigned classes and subjects.
 - No backups, no audit history, and no privacy review.
 

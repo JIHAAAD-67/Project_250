@@ -595,3 +595,102 @@ func classExists(db *sql.DB, classID int64) error {
 	var exists int
 	return db.QueryRow(`SELECT 1 FROM classes WHERE id = ?`, classID).Scan(&exists)
 }
+
+// resetStudentPassword sets a new login password for one student. Admin only.
+//
+// Why this exists: a primary-school pupil who forgets a password has no other
+// way back in. updateStudent deliberately refuses to touch passwords, and
+// deleting the student in order to register them again would cascade away
+// their attendance, marks and fee records and issue them a new student code.
+//
+// Three things happen together, so a reset always leaves a usable account:
+//
+//   - the new password replaces the stored bcrypt hash;
+//   - every session row for that login is deleted, so a browser that was still
+//     signed in is turned out instead of being left open;
+//   - the failed-sign-in counter is cleared, so a pupil who locked the account
+//     by guessing does not have to sit out the fifteen minutes as well.
+func (a *App) resetStudentPassword(w http.ResponseWriter, r *http.Request) {
+	if _, ok := a.requireUser(w, r, "admin"); !ok {
+		return
+	}
+	// PathValue reads {id} from "PUT /api/students/{id}/password" in app.go.
+	id, err := parseID(r.PathValue("id"))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_id", err.Error())
+		return
+	}
+	var input struct {
+		Password string `json:"password"`
+	}
+	if err := decodeJSON(w, r, &input); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
+		return
+	}
+	// The same rule registration uses, so "an acceptable password" means one
+	// thing across the whole application.
+	if len(input.Password) < 8 {
+		writeError(w, http.StatusBadRequest, "weak_password", "The new password must contain at least 8 characters.")
+		return
+	}
+	// Find the login that belongs to this student before changing anything.
+	var userID sql.NullInt64
+	var username sql.NullString
+	err = a.db.QueryRow(`
+		SELECT s.user_id, u.username
+		FROM students s LEFT JOIN users u ON u.id = s.user_id
+		WHERE s.id = ?
+	`, id).Scan(&userID, &username)
+	if err != nil {
+		// Separate "no such student" (404) from a real database fault (500).
+		if err == sql.ErrNoRows {
+			writeError(w, http.StatusNotFound, "student_not_found", "Student was not found.")
+		} else {
+			writeError(w, http.StatusInternalServerError, "database_error", "Could not load student.")
+		}
+		return
+	}
+	// students.user_id is ON DELETE SET NULL, so a student record can outlive
+	// its login. There is no password to reset in that case.
+	if !userID.Valid {
+		writeError(w, http.StatusConflict, "no_login", "This student does not have a login account.")
+		return
+	}
+	// Hash before opening the transaction: bcrypt is deliberately slow and
+	// there is no reason to hold the database open while it runs.
+	passwordHash, err := bcrypt.GenerateFromPassword([]byte(input.Password), bcrypt.DefaultCost)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "password_error", "Could not prepare the new password.")
+		return
+	}
+	// A transaction keeps the two writes together: a password that changed
+	// while old sessions survived would leave the student signed in on a
+	// device with a password nobody knows.
+	tx, err := a.db.Begin()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "database_error", "Could not reset the password.")
+		return
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`UPDATE users SET password_hash = ? WHERE id = ?`, string(passwordHash), userID.Int64); err != nil {
+		writeError(w, http.StatusInternalServerError, "database_error", "Could not save the new password.")
+		return
+	}
+	if _, err := tx.Exec(`DELETE FROM sessions WHERE user_id = ?`, userID.Int64); err != nil {
+		writeError(w, http.StatusInternalServerError, "database_error", "Could not sign the student out of old sessions.")
+		return
+	}
+	if err := tx.Commit(); err != nil {
+		writeError(w, http.StatusInternalServerError, "database_error", "Could not finish the password reset.")
+		return
+	}
+	// Only once the change is safely committed. The counter lives in memory,
+	// so clearing it cannot be rolled back with the transaction.
+	if username.Valid {
+		a.clearLoginFailures(username.String)
+	}
+	writeJSON(w, http.StatusOK, map[string]string{
+		"message":  "Password reset. The student is signed out everywhere and can sign in with the new password.",
+		"username": username.String,
+	})
+}

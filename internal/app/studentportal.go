@@ -232,10 +232,34 @@ type Homework struct {
 	ClassID   int64  `json:"class_id"`
 	ClassName string `json:"class_name"`
 	Section   string `json:"section"`
-	Title     string `json:"title"`
-	Body      string `json:"body"`
-	CreatedBy string `json:"created_by"`
-	CreatedAt string `json:"created_at"`
+	// The subject is empty (0 and "") for assignments sent before homework
+	// recorded one, and for one whose subject was later deleted.
+	SubjectID   int64  `json:"subject_id"`
+	SubjectCode string `json:"subject_code"`
+	SubjectName string `json:"subject_name"`
+	Title       string `json:"title"`
+	Body        string `json:"body"`
+	CreatedBy   string `json:"created_by"`
+	CreatedAt   string `json:"created_at"`
+}
+
+// homeworkSelect reads one assignment with its class, subject and author.
+// listHomework and createHomework share it so both return the same fields.
+const homeworkSelect = `
+	SELECT h.id, h.class_id, c.name, c.section,
+	       COALESCE(h.subject_id, 0), COALESCE(sub.code, ''), COALESCE(sub.name, ''),
+	       h.title, h.body, COALESCE(u.full_name, 'Class teacher'), h.created_at
+	FROM homework h
+	JOIN classes c ON c.id = h.class_id
+	LEFT JOIN subjects sub ON sub.id = h.subject_id
+	LEFT JOIN users u ON u.id = h.created_by
+`
+
+// scanHomework fills a Homework from one row of homeworkSelect.
+func scanHomework(row interface{ Scan(...any) error }, item *Homework) error {
+	return row.Scan(&item.ID, &item.ClassID, &item.ClassName, &item.Section,
+		&item.SubjectID, &item.SubjectCode, &item.SubjectName,
+		&item.Title, &item.Body, &item.CreatedBy, &item.CreatedAt)
 }
 
 // listHomework returns assignments.
@@ -247,13 +271,7 @@ func (a *App) listHomework(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	query := `
-		SELECT h.id, h.class_id, c.name, c.section, h.title, h.body,
-		       COALESCE(u.full_name, 'Class teacher'), h.created_at
-		FROM homework h
-		JOIN classes c ON c.id = h.class_id
-		LEFT JOIN users u ON u.id = h.created_by
-	`
+	query := homeworkSelect
 	args := []any{}
 	if user.Role == "student" {
 		if user.StudentID == nil {
@@ -284,8 +302,7 @@ func (a *App) listHomework(w http.ResponseWriter, r *http.Request) {
 	items := make([]Homework, 0)
 	for rows.Next() {
 		var item Homework
-		if err := rows.Scan(&item.ID, &item.ClassID, &item.ClassName, &item.Section,
-			&item.Title, &item.Body, &item.CreatedBy, &item.CreatedAt); err != nil {
+		if err := scanHomework(rows, &item); err != nil {
 			writeError(w, http.StatusInternalServerError, "database_error", "Could not read homework.")
 			return
 		}
@@ -308,9 +325,10 @@ func (a *App) createHomework(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var input struct {
-		ClassID int64  `json:"class_id"`
-		Title   string `json:"title"`
-		Body    string `json:"body"`
+		ClassID   int64  `json:"class_id"`
+		SubjectID int64  `json:"subject_id"`
+		Title     string `json:"title"`
+		Body      string `json:"body"`
 	}
 	if err := decodeJSON(w, r, &input); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_json", err.Error())
@@ -326,23 +344,27 @@ func (a *App) createHomework(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_class", "Select an existing class.")
 		return
 	}
+	// Every new assignment names its subject, so students can tell which
+	// notebook it belongs in.
+	if input.SubjectID <= 0 {
+		writeError(w, http.StatusBadRequest, "invalid_subject", "Choose the subject of this assignment.")
+		return
+	}
+	var subjectFound int
+	if err := a.db.QueryRow(`SELECT 1 FROM subjects WHERE id = ?`, input.SubjectID).Scan(&subjectFound); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid_subject", "Select an existing subject.")
+		return
+	}
 	// The author comes from the session, so nobody can post under another name.
-	result, err := a.db.Exec(`INSERT INTO homework (class_id, title, body, created_by) VALUES (?, ?, ?, ?)`,
-		input.ClassID, input.Title, input.Body, user.ID)
+	result, err := a.db.Exec(`INSERT INTO homework (class_id, subject_id, title, body, created_by) VALUES (?, ?, ?, ?, ?)`,
+		input.ClassID, input.SubjectID, input.Title, input.Body, user.ID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "database_error", "Could not publish the assignment.")
 		return
 	}
 	id, _ := result.LastInsertId()
 	var item Homework
-	err = a.db.QueryRow(`
-		SELECT h.id, h.class_id, c.name, c.section, h.title, h.body,
-		       COALESCE(u.full_name, 'Class teacher'), h.created_at
-		FROM homework h JOIN classes c ON c.id = h.class_id
-		LEFT JOIN users u ON u.id = h.created_by WHERE h.id = ?
-	`, id).Scan(&item.ID, &item.ClassID, &item.ClassName, &item.Section,
-		&item.Title, &item.Body, &item.CreatedBy, &item.CreatedAt)
-	if err != nil {
+	if err := scanHomework(a.db.QueryRow(homeworkSelect+` WHERE h.id = ?`, id), &item); err != nil {
 		writeError(w, http.StatusInternalServerError, "database_error", "The assignment was saved but could not be loaded.")
 		return
 	}
