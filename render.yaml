@@ -1,0 +1,46 @@
+# Render Blueprint for ShikkhaSetu (https://render.com/docs/blueprint-spec)
+#
+# Deploy with: Render Dashboard -> New -> Blueprint -> pick this repository.
+# Validate locally with the Render CLI: render blueprints validate render.yaml
+#
+# IMPORTANT: this file must sit next to go.mod in the repository root. If go.mod
+# ends up inside a subfolder of your repo, add "rootDir: <that folder>" to the
+# service below, otherwise the build cannot find the Go module.
+
+services:
+  - type: web
+    name: shikkhasetu
+    runtime: go
+    plan: free
+
+    # modernc.org/sqlite is pure Go, so no C compiler and no CGO are needed.
+    buildCommand: go build -o shikkhasetu ./cmd/server
+    startCommand: ./shikkhasetu
+
+    # Render polls this path to decide whether the deploy succeeded.
+    healthCheckPath: /api/health
+
+    envVars:
+      # Render serves every service over HTTPS, so the session cookie should
+      # carry the Secure flag. main.go reads this variable.
+      - key: SECURE_COOKIES
+        value: "true"
+
+      # Where the SQLite file lives. On the free plan the filesystem is wiped
+      # on every redeploy, restart and spin-down, so this path is temporary
+      # storage: the app simply re-creates the schema and the demo records on
+      # the next boot. See the commented block below to make data survive.
+      - key: DATABASE_PATH
+        value: data/school.db
+
+    # ---------------------------------------------------------------------
+    # To keep data between deploys, a persistent disk is required, and disks
+    # are only available on PAID services. Replace "plan: free" above with a
+    # paid instance id (for example 0.5c-512mb), change DATABASE_PATH to
+    # /var/data/school.db, and uncomment this block:
+    #
+    # disk:
+    #   name: shikkhasetu-data
+    #   mountPath: /var/data
+    #   sizeGB: 1
+    # ---------------------------------------------------------------------
