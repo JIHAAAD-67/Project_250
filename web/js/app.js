@@ -14,6 +14,9 @@ const state = {
     feesStudentID: "",
     homeworkClassID: "",
     studentsClassID: "",
+    reportClassID: "",
+    reportStudentID: "",
+    reportExamType: "",
     // The two generated IDs from the latest registration, shown in a panel.
     lastRegistration: null,
     // The login given to the latest teacher, shown in a panel on Teachers.
@@ -28,6 +31,7 @@ const pageDetails = {
     attendance: ["DAILY REGISTER", "Attendance", "Record attendance and review previous records."],
     exams: ["ACADEMIC RECORDS", "Exams & marks", "Choose a class and an exam, then enter every student's marks."],
     results: ["MY ACADEMICS", "My results", "Review your own examination results."],
+    reportcard: ["ACADEMIC RECORDS", "Report cards", "Choose a student and an exam, then print the report card."],
     notices: ["SCHOOL UPDATES", "Notice board", "Read the latest announcements from the school."],
     homework: ["CLASS WORK", "H.W / Assignment", "Assignments written by a class teacher."],
     fees: ["ACCOUNTS", "Monthly fee status", "Track which months have been paid."]
@@ -39,6 +43,7 @@ const studentPageDetails = {
     overview: ["MY DASHBOARD", "Dashboard", "Your profile and attendance at a glance."],
     attendance: ["MY ATTENDANCE", "Attendance", "Your attendance status for every recorded day."],
     results: ["MY ACADEMICS", "Result", "Pick an exam to see your marks and class position."],
+    reportcard: ["MY ACADEMICS", "Report card", "Your printable report card with grades and GPA."],
     homework: ["CLASS WORK", "H.W / Assignment", "Assignments from your class teacher."],
     fees: ["ACCOUNTS", "Monthly fee", "Your fee status for each month of the year."],
     notices: ["SCHOOL UPDATES", "Notice", "Announcements from the school administration."]
@@ -49,18 +54,20 @@ const navByRole = {
         ["overview", "◫", "Overview"], ["students", "♙", "Students"],
         ["teachers", "♗", "Teachers"],
         ["classes", "▦", "Classes & subjects"], ["attendance", "✓", "Attendance"],
-        ["exams", "▤", "Exams & marks"], ["fees", "◧", "Monthly fees"],
+        ["exams", "▤", "Exams & marks"], ["reportcard", "▣", "Report cards"],
+        ["fees", "◧", "Monthly fees"],
         ["notices", "◉", "Notice board"]
     ],
     teacher: [
         ["overview", "◫", "Overview"], ["attendance", "✓", "Attendance"],
-        ["exams", "▤", "Exams & marks"], ["homework", "✎", "H.W / Assignment"],
+        ["exams", "▤", "Exams & marks"], ["reportcard", "▣", "Report cards"],
+        ["homework", "✎", "H.W / Assignment"],
         ["fees", "◧", "Monthly fees"],
         ["notices", "◉", "Notice board"]
     ],
     student: [
         ["overview", "◫", "Dashboard"], ["attendance", "✓", "Attendance"],
-        ["results", "▤", "Result"],
+        ["results", "▤", "Result"], ["reportcard", "▣", "Report card"],
         ["homework", "✎", "H.W / Assignment"], ["fees", "◧", "Monthly fee"],
         ["notices", "◉", "Notice"]
     ]
@@ -183,6 +190,7 @@ async function renderCurrentPage() {
     if (state.page === "attendance") return renderAttendance();
     if (state.page === "exams") return renderExams();
     if (state.page === "results") return renderResults();
+    if (state.page === "reportcard") return renderReportCard();
     if (state.page === "notices") return renderNotices();
     if (state.page === "homework") return renderHomework();
     if (state.page === "fees") return renderFees();
@@ -245,6 +253,7 @@ function resetSelections() {
         editingStudent: null, attendanceClassID: "", attendanceDate: todayISO(),
         examClassID: "", examType: "", resultExamType: "",
         feesClassID: "", feesStudentID: "", homeworkClassID: "", studentsClassID: "",
+        reportClassID: "", reportStudentID: "", reportExamType: "",
         lastRegistration: null, lastTeacher: null
     });
 }
@@ -882,6 +891,135 @@ async function renderResults() {
         state.resultExamType = event.target.value;
         renderResults().catch(handlePageError);
     });
+}
+
+// ---- Report card -----------------------------------------------------------
+// One printable page per student per exam: marks with Bangladesh grades, GPA,
+// class position, the year's attendance and signature lines. Staff choose the
+// class, the student and the exam; a student chooses only the exam and always
+// sees their own card.
+async function renderReportCard() {
+    const isStaff = state.user.role !== "student";
+    let picker;
+    if (isStaff) {
+        const classes = (await api("/api/classes")).classes;
+        const students = state.reportClassID ? (await api(`/api/students?class_id=${encodeURIComponent(state.reportClassID)}`)).students : [];
+        const studentOptions = students.map((item) => `<option value="${item.id}" ${String(item.id) === String(state.reportStudentID) ? "selected" : ""}>${escapeHTML(item.full_name)} \u00b7 Roll ${item.roll_number}</option>`).join("");
+        picker = `
+            <section class="panel form-panel no-print">
+                <div class="panel-heading"><h2>Choose the student and exam</h2><span class="badge blue">Admin / Teacher</span></div>
+                <div class="form-grid">
+                    <label>Class${classSelect("report-class", classes, state.reportClassID)}</label>
+                    <label>Student<select id="report-student" ${state.reportClassID ? "" : "disabled"}><option value="" disabled ${state.reportStudentID ? "" : "selected"}>Choose the student</option>${studentOptions}</select></label>
+                    <label>Examination${examSelect("report-exam", state.reportExamType)}</label>
+                </div>
+            </section>`;
+    } else {
+        picker = `
+            <section class="panel form-panel no-print">
+                <div class="panel-heading"><h2>Choose the exam</h2></div>
+                <div class="form-grid"><label>Examination${examSelect("report-exam", state.reportExamType)}</label></div>
+            </section>`;
+    }
+
+    let body;
+    if (isStaff && !state.reportStudentID) {
+        body = `<section class="panel no-print">${emptyState(state.reportClassID ? "Choose the student" : "Choose the class", "The report card appears here once you choose a student and an exam.")}</section>`;
+    } else if (!state.reportExamType) {
+        body = `<section class="panel no-print">${emptyState("Choose the exam", "The report card appears here once you choose Half Yearly or Annual.")}</section>`;
+    } else {
+        const query = new URLSearchParams({ exam_type: state.reportExamType });
+        if (isStaff) query.set("student_id", state.reportStudentID);
+        const card = (await api(`/api/report-card?${query}`)).report_card;
+        body = `
+            <div class="form-actions no-print report-actions"><button class="button primary" id="print-report" type="button">Print report card</button></div>
+            ${reportCardHTML(card)}`;
+    }
+
+    view.innerHTML = picker + body;
+    byId("report-class")?.addEventListener("change", (event) => {
+        // A new class means the student must be chosen again.
+        state.reportClassID = event.target.value;
+        state.reportStudentID = "";
+        renderReportCard().catch(handlePageError);
+    });
+    byId("report-student")?.addEventListener("change", (event) => {
+        state.reportStudentID = event.target.value;
+        renderReportCard().catch(handlePageError);
+    });
+    byId("report-exam").addEventListener("change", (event) => {
+        state.reportExamType = event.target.value;
+        renderReportCard().catch(handlePageError);
+    });
+    // The browser's own print dialog; the print styles in style.css hide
+    // everything except the card, and "Save as PDF" works from there too.
+    byId("print-report")?.addEventListener("click", () => window.print());
+}
+
+function reportCardHTML(card) {
+    const student = card.student;
+    const result = card.result;
+    const attendance = card.attendance;
+    const examLabel = card.exam_type === "annual" ? "Annual Examination" : "Half Yearly Examination";
+    // Marks are shown as typed: 41 rather than 41.0, 41.5 stays 41.5.
+    const plain = (value) => (Number.isFinite(Number(value)) ? String(Math.round(Number(value) * 100) / 100) : "\u2014");
+    const info = (label, value) => `<div><dt>${label}</dt><dd>${escapeHTML(value || "\u2014")}</dd></div>`;
+    const gradeCell = (grade) => `<strong class="${grade === "F" ? "grade-fail" : ""}">${escapeHTML(grade)}</strong>`;
+
+    let marks = `<p class="rc-empty">No marks have been entered for this examination yet.</p>`;
+    let summary = "";
+    if (result) {
+        const rows = result.lines.map((line) => `<tr>
+            <td>${escapeHTML(line.subject_name)}</td>
+            <td>${plain(line.full_marks)}</td>
+            <td>${plain(line.obtained_marks)}</td>
+            <td>${plain(line.class_highest)}</td>
+            <td>${gradeCell(line.grade)}</td>
+            <td>${Number(line.grade_point).toFixed(2)}</td>
+        </tr>`).join("");
+        marks = `
+            <table class="rc-table">
+                <thead><tr><th>Subject</th><th>Full marks</th><th>Marks obtained</th><th>Highest in class</th><th>Letter grade</th><th>Grade point</th></tr></thead>
+                <tbody>${rows}</tbody>
+                <tfoot><tr><td>Total</td><td>${plain(result.total_full)}</td><td>${plain(result.total_obtained)}</td><td></td><td>${gradeCell(result.grade)}</td><td>GPA ${Number(result.gpa).toFixed(2)}</td></tr></tfoot>
+            </table>`;
+        summary = `
+            <div class="rc-summary">
+                <div><span>GPA</span><strong>${Number(result.gpa).toFixed(2)}</strong><small>Grade ${escapeHTML(result.grade)}</small></div>
+                <div><span>Percentage</span><strong>${safeNumber(result.percentage)}%</strong><small>${plain(result.total_obtained)} of ${plain(result.total_full)} marks</small></div>
+                <div><span>Position in class</span><strong>${result.position > 0 ? result.position : "\u2014"}</strong><small>out of ${result.class_size} students</small></div>
+                <div><span>Attendance</span><strong>${attendance.percent == null ? "\u2014" : `${safeNumber(attendance.percent)}%`}</strong><small>${attendance.present_days} of ${attendance.recorded_days} days present</small></div>
+            </div>`;
+    } else {
+        summary = `
+            <div class="rc-summary">
+                <div><span>Attendance</span><strong>${attendance.percent == null ? "\u2014" : `${safeNumber(attendance.percent)}%`}</strong><small>${attendance.present_days} of ${attendance.recorded_days} days present</small></div>
+            </div>`;
+    }
+
+    return `
+        <article class="report-card">
+            <header class="rc-head">
+                <div class="rc-logo">S</div>
+                <div><h2>ShikkhaSetu</h2><p>School Management System</p></div>
+                <div class="rc-title"><h3>Report Card</h3><p>${examLabel} ${escapeHTML(student.academic_year)}</p></div>
+            </header>
+            <dl class="rc-info">
+                ${info("Student name", student.full_name)}
+                ${info("Student ID", student.student_code)}
+                ${info("Class", `${student.class_name} \u00b7 Section ${student.section}`)}
+                ${info("Roll number", String(student.roll_number))}
+                ${info("Father's name", student.father_name)}
+                ${info("Mother's name", student.mother_name)}
+                ${info("Date of birth", student.date_of_birth ? prettyDate(student.date_of_birth) : "")}
+                ${info("Academic year", String(student.academic_year))}
+            </dl>
+            ${marks}
+            ${summary}
+            <p class="rc-scale">Grading scale: 80\u2013100 A+ (5.00) \u00b7 70\u201379 A (4.00) \u00b7 60\u201369 A- (3.50) \u00b7 50\u201359 B (3.00) \u00b7 40\u201349 C (2.00) \u00b7 33\u201339 D (1.00) \u00b7 below 33 F (0.00). Failing any subject makes the GPA 0.00. Attendance counts every recorded day of ${escapeHTML(student.academic_year)}.</p>
+            <div class="rc-signatures"><div>Class teacher</div><div>Head teacher</div><div>Guardian</div></div>
+            <p class="rc-issued">Issued on ${prettyDate(card.issued_on)}</p>
+        </article>`;
 }
 
 

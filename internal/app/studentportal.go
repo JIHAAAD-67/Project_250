@@ -17,6 +17,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"school-management/internal/progress"
 )
 
 // ResultLine is one subject's row on the Result page.
@@ -30,6 +32,10 @@ type ResultLine struct {
 	// subject for this exam. It lets a student compare without being shown
 	// anybody else's name.
 	ClassHighest float64 `json:"class_highest"`
+	// Grade and GradePoint follow the Bangladesh grading scale, for example
+	// 80% or more is A+ with 5.00 points (see progress.Grade).
+	Grade      string  `json:"grade"`
+	GradePoint float64 `json:"grade_point"`
 }
 
 // ResultSheet is the whole Result page for one student and one exam type.
@@ -43,6 +49,10 @@ type ResultSheet struct {
 	// Students who tie share a position.
 	Position  int `json:"position"`
 	ClassSize int `json:"class_size"`
+	// GPA is the average grade point of the subjects; Grade is its letter.
+	// Failing any subject makes the GPA 0.00 and the grade F.
+	GPA   float64 `json:"gpa"`
+	Grade string  `json:"grade"`
 }
 
 // getMyResult builds the Result page for the signed-in student.
@@ -149,6 +159,7 @@ func (a *App) buildResultSheet(studentID, classID int64, exam Exam) (*ResultShee
 			line.Percentage = line.ObtainedMarks * 100 / line.FullMarks
 		}
 		line.ClassHighest = highest[line.SubjectID]
+		line.Grade, line.GradePoint = progress.Grade(line.Percentage)
 		sheet.TotalObtained += line.ObtainedMarks
 		sheet.TotalFull += line.FullMarks
 		sheet.Lines = append(sheet.Lines, line)
@@ -163,6 +174,11 @@ func (a *App) buildResultSheet(studentID, classID int64, exam Exam) (*ResultShee
 	if sheet.TotalFull > 0 {
 		sheet.Percentage = sheet.TotalObtained * 100 / sheet.TotalFull
 	}
+	points := make([]float64, 0, len(sheet.Lines))
+	for _, line := range sheet.Lines {
+		points = append(points, line.GradePoint)
+	}
+	sheet.GPA, sheet.Grade = progress.GPA(points)
 
 	// Step 3: the position in class, worked out from every student's total.
 	position, classSize, err := a.classPosition(studentID, classID, exam.ID)

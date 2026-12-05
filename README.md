@@ -39,6 +39,7 @@ The student portal has six pages:
 | Dashboard | Name, student ID, login ID, class roll, father's and mother's names, date of birth, guardian phone number, and attendance percentage |
 | Attendance | Every recorded day with its date, weekday, and status (Present or Absent), plus the totals and the attendance percentage |
 | Result | Choose **Half Yearly** or **Annual**, then see the marks in every subject, the highest mark in the class for each subject, and the student's position in the class |
+| Report card | A printable report card for the chosen exam: student details, marks with letter grades and grade points, GPA, position, the year's attendance and signature lines |
 | Notice | Announcements from the school administration, read only |
 | H.W / Assignment | Assignments from the teacher of that student's own class, each labelled with its subject, read only |
 | Monthly Fee | All twelve months of the year, each marked Paid or Unpaid, read only |
@@ -122,9 +123,10 @@ The login page includes “Use account” buttons to fill the demo credentials a
 - **Attendance percentage** = `(days present + days late) / total recorded attendance days × 100`. A late student was still in class, so late counts as attended. New attendance is only Present or Absent; Late appears only on records saved by earlier versions.
 - **Result totals** add up the marks of every subject (Bangla, English, Mathematics, Science), each out of 100.
 - **Class highest** is the best mark any student in the class scored in that subject for that exam.
+- **Grades and GPA** follow the Bangladesh school grading scale: 80–100 A+ (5.00), 70–79 A (4.00), 60–69 A- (3.50), 50–59 B (3.00), 40–49 C (2.00), 33–39 D (1.00), below 33 F (0.00). The GPA is the average grade point of all subjects; failing any one subject makes the GPA 0.00 (F).
 - **Position in class** ranks students by their total for that exam. Students with equal totals share a position, so totals of 367, 313, 313 give positions 1, 2, 2, and the next student is 4th.
 
-The attendance arithmetic lives in `internal/progress/progress.go`, which has its own unit tests. The result arithmetic is in `internal/app/studentportal.go`.
+The attendance arithmetic lives in `internal/progress/progress.go` and the grading scale in `internal/progress/grade.go`; both have their own unit tests. The result arithmetic is in `internal/app/studentportal.go`.
 
 ## Project structure
 

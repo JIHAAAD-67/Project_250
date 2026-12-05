@@ -241,3 +241,48 @@ td strong { color: #273750; }
     .form-grid .span-two { grid-column: auto; }
     .student-row { align-items: flex-start; flex-wrap: wrap; }
 }
+
+/* ---- Report card --------------------------------------------------------- */
+.report-actions { margin: 0 0 12px; }
+.report-card { max-width: 880px; margin: 0 auto; padding: 32px; background: #fff; border: 1px solid var(--border); border-radius: 13px; color: var(--text); }
+.rc-head { display: flex; align-items: center; gap: 14px; padding-bottom: 16px; margin-bottom: 18px; border-bottom: 2px solid var(--navy); }
+.rc-logo { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 12px; background: var(--blue); color: #fff; font-size: 22px; font-weight: 800; }
+.rc-head h2 { margin: 0; font-size: 20px; }
+.rc-head p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+.rc-title { margin-left: auto; text-align: right; }
+.rc-title h3 { margin: 0; font-size: 18px; letter-spacing: .3px; text-transform: uppercase; color: var(--navy); }
+.rc-info { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 18px; margin: 0 0 20px; }
+.rc-info dt { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+.rc-info dd { margin: 3px 0 0; font-weight: 600; }
+.rc-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.rc-table th, .rc-table td { padding: 8px 10px; border: 1px solid #d9dfe9; text-align: center; }
+.rc-table th:first-child, .rc-table td:first-child { text-align: left; }
+.rc-table thead th { background: #f1f4f9; font-size: 11px; font-weight: 700; }
+.rc-table tfoot td { background: #f8fafc; font-weight: 700; }
+.grade-fail { color: var(--red); }
+.rc-empty { padding: 18px; border: 1px dashed #d9dfe9; border-radius: 10px; color: var(--muted); text-align: center; }
+.rc-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 18px 0; }
+.rc-summary div { padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; }
+.rc-summary span { display: block; font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+.rc-summary strong { display: block; margin: 4px 0 2px; font-size: 20px; }
+.rc-summary small { color: var(--muted); font-size: 11px; }
+.rc-scale { margin: 0; color: var(--muted); font-size: 10px; line-height: 1.5; }
+.rc-signatures { display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; margin-top: 56px; }
+.rc-signatures div { padding-top: 6px; border-top: 1px solid var(--text); color: var(--muted); font-size: 11px; text-align: center; }
+.rc-issued { margin: 18px 0 0; color: var(--muted); font-size: 10px; text-align: right; }
+@media (max-width: 780px) {
+    .report-card { padding: 18px; }
+    .rc-info, .rc-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .rc-table { font-size: 11px; }
+}
+
+/* Printing shows only the report card, on a plain white A4 page. */
+@media print {
+    @page { size: A4; margin: 12mm; }
+    body { background: #fff; }
+    .sidebar, .topbar, .app-footer, .flash-message, .no-print { display: none !important; }
+    .app-shell { display: block; min-height: 0; }
+    .main-content { padding: 0; }
+    .report-card { max-width: none; padding: 0; border: none; border-radius: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .rc-info, .rc-summary { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
