@@ -19,6 +19,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -31,9 +32,14 @@ func main() {
 	// A "flag" is an option typed after the command, for example:
 	//     go run ./cmd/server -addr :8081 -db data/practice.db
 	// If the user types nothing, the default values below are used.
-	addr := flag.String("addr", ":8080", "HTTP listen address")
-	dbPath := flag.String("db", "data/school.db", "SQLite database path")
-	secure := flag.Bool("secure", false, "send session cookies only over HTTPS (use in a real deployment)")
+	//
+	// A hosting platform such as Render does not run the program with flags. It
+	// passes settings through environment variables instead, so each default
+	// below reads the environment first and falls back to the value that is
+	// convenient on a laptop. Typing a flag still overrides both.
+	addr := flag.String("addr", defaultAddr(), "HTTP listen address")
+	dbPath := flag.String("db", envOr("DATABASE_PATH", "data/school.db"), "SQLite database path")
+	secure := flag.Bool("secure", envOr("SECURE_COOKIES", "") == "true", "send session cookies only over HTTPS (use in a real deployment)")
 	flag.Parse()
 
 	// Step 2: open the database.
@@ -126,4 +132,30 @@ func main() {
 		}
 		log.Printf("Stopped cleanly. Data is saved in %s", *dbPath)
 	}
+}
+
+// envOr returns the value of the environment variable named key, or fallback
+// when that variable is empty or is not set at all.
+func envOr(key, fallback string) string {
+	if value := strings.TrimSpace(os.Getenv(key)); value != "" {
+		return value
+	}
+	return fallback
+}
+
+// defaultAddr decides which address the web server listens on.
+//
+// Hosting platforms (Render, Railway, Fly.io, Cloud Run) choose the port
+// themselves and announce it in the PORT environment variable; a program that
+// ignores PORT is reported as unreachable and the deploy fails. On a laptop
+// PORT is not set, so the project keeps its familiar :8080.
+//
+// The address deliberately has no host part in front of the colon, which means
+// "listen on every network interface". A container needs that: listening only
+// on 127.0.0.1 would hide the service from the platform's load balancer.
+func defaultAddr() string {
+	if port := strings.TrimSpace(os.Getenv("PORT")); port != "" {
+		return ":" + port
+	}
+	return ":8080"
 }
