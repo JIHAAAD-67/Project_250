@@ -155,7 +155,6 @@ ShikkhaSetu/
 - [API reference](docs/API.md)
 - [User guide](docs/USER_GUIDE.md)
 - [Testing plan](docs/TESTING.md)
-- [Viva questions and answers](docs/VIVA_QUESTIONS.md)
 - [Code walkthrough](docs/LEARNING_WALKTHROUGH.md)
 - [Project report draft](docs/PROJECT_REPORT.md)
 - [Project report template](docs/PROJECT_REPORT_TEMPLATE.md)
