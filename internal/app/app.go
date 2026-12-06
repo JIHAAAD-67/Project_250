@@ -5,11 +5,10 @@
 //
 //	app.go         - routes, login/logout/session, shared helpers (this file)
 //	masterdata.go  - students, classes, subjects
-//	academics.go   - attendance, exams, marks, results
-//	reports.go     - dashboard, student progress, notices
+//	academics.go   - attendance and marks
+//	reports.go     - dashboard, attendance summary, notices
 //
-// Almost every handler in this package follows the same five steps, which is
-// the single most useful thing to say when explaining the code:
+// Almost every handler in this package follows the same five steps:
 //
 //  1. check who is signed in and whether their role is allowed
 //  2. read the incoming JSON or query parameters
@@ -203,7 +202,7 @@ func (a *App) health(w http.ResponseWriter, r *http.Request) {
 
 // login checks a username and password and starts a session.
 //
-// The steps are worth memorising for the viva:
+// The steps:
 //  1. read the username and password out of the JSON body;
 //  2. look the username up in the users table;
 //  3. let bcrypt compare the typed password against the stored hash;

@@ -1,7 +1,7 @@
-// This file holds the day-to-day academic work: marking attendance, creating
-// exams, entering marks, and reading results.
+// This file holds the day-to-day academic work: marking attendance and
+// entering marks.
 //
-// Two ideas appear repeatedly here and are worth explaining once:
+// Two ideas appear repeatedly here:
 //
 //   - UPSERT. Attendance and marks use "INSERT ... ON CONFLICT ... DO UPDATE".
 //     The first save creates the record; saving again CORRECTS the same record

@@ -1,6 +1,6 @@
-# Code Walkthrough: How to Explain ShikkhaSetu
+# Code Walkthrough
 
-This guide follows one request through the source. Read it alongside the files in VS Code and practise pointing to the relevant code.
+This guide follows one request through the source. Read it alongside the files in VS Code.
 
 ## 1. Where does the program start?
 
@@ -11,8 +11,6 @@ Open `cmd/server/main.go`.
 3. `app.New(db)` creates the application object and its session store.
 4. `application.Handler()` registers API routes and serves the frontend files.
 5. `http.Server.ListenAndServe` starts listening for requests.
-
-If the teacher asks why startup has its own file, explain that startup wiring is separate from the functions that implement school features.
 
 ## 2. How does a page call Go?
 
@@ -34,8 +32,8 @@ The password is not used as the session token. The token is random and maps to a
 ## 4. Why are handlers grouped?
 
 - `masterdata.go`: students, classes, and subjects.
-- `academics.go`: attendance, exams, marks, and results.
-- `reports.go`: dashboard values, notices, and progress summaries.
+- `academics.go`: attendance and marks.
+- `reports.go`: dashboard values, attendance summary, and notices.
 - `app.go`: route setup, login/session handling, and shared JSON/validation helpers.
 
 A handler generally follows this order: check identity and role, decode JSON or query parameters, validate values, perform database operations, and return JSON with an appropriate HTTP status.
@@ -63,9 +61,9 @@ Open `saveAttendance()` in `academics.go`. The SQL statement uses `INSERT ... ON
 
 Open `internal/progress/grade.go`. `Grade()` receives a percentage and returns the letter grade and grade point, and `GPA()` averages the grade points. They do not read SQLite or HTTP requests; they are plain calculations. That makes it possible to check examples like 72% = A (4.00) without starting the web server.
 
-## 9. What should you be able to draw on the board?
+## 9. The request flow
 
-Draw this short flow:
+Every request follows this path:
 
 ```text
 Browser form
@@ -82,15 +80,3 @@ Browser updates the page
 ```
 
 Then work through the attendance formula with the demo student's figures: 17 attended days out of 25 recorded days is 68%. Late counts as attended.
-
-## 10. Practical viva rehearsal
-
-Try to explain these without reading the answer aloud:
-
-1. Why is `class_id` a foreign key?
-2. Why do we hash passwords?
-3. Why must the backend check roles even if a menu item is hidden?
-4. What happens if attendance is saved twice for the same date?
-5. Why is student creation a transaction?
-6. Why is attendance shown as a dash, not 0%, when no days are recorded?
-7. What parts would need improving before a real school could safely use the app?

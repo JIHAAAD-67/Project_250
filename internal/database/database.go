@@ -1,7 +1,5 @@
 // Package database owns everything to do with storage: opening the SQLite file,
-// creating the tables, and inserting the demo records used for the viva.
-//
-// How to explain this package to a teacher:
+// creating the tables, and inserting the demo records.
 //
 //   - migrate() holds the schema: the tables, their columns, and the rules
 //     ("constraints") the database itself enforces.
@@ -78,8 +76,6 @@ func Open(path string) (*sql.DB, error) {
 }
 
 // migrate creates every table and index the application needs.
-//
-// Two ideas worth pointing out in the viva:
 //
 //   - "CREATE TABLE IF NOT EXISTS" means this function is safe to run on every
 //     startup. Existing tables and the rows inside them are left untouched.
@@ -343,7 +339,7 @@ func columnExists(db *sql.DB, table, column string) (bool, error) {
 // is why "INSERT OR IGNORE" and the ensureX helpers are used: the demo data
 // appears once, and real work done during a demonstration is never overwritten.
 func seedDemoData(db *sql.DB) error {
-	// The three documented demo logins used in the README and the viva.
+	// The three demo logins documented in the README.
 	adminID, err := ensureUser(db, "admin", "ShikkhaSetu Administrator", "admin", "Admin123!")
 	if err != nil {
 		return err
