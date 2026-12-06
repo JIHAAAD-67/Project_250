@@ -41,7 +41,7 @@ In this first version, a teacher account has access to all classes and records a
 - **FR-08 Examinations:** every class has one Half Yearly and one Annual exam. Nobody creates exams by hand; a class's exam is created automatically the first time its marks are saved. Staff enter marks by choosing a class and an exam, then filling one box per subject for each student.
 - **FR-09 Marks:** an admin or teacher can enter/update student marks by exam and subject.
 - **FR-10 Notices:** an admin or teacher can publish notices; authenticated users can read them.
-- **FR-11 Progress:** staff can review the calculation and reasons for a student's support status; students can review their own status.
+- **FR-11 Attendance summary:** students can see how many days were recorded and the percentage they attended.
 - **FR-12 Data integrity:** foreign keys and uniqueness/check constraints prevent inconsistent or duplicate records.
 
 ## 6. Non-functional requirements
@@ -64,7 +64,6 @@ The first version does not include fee/payment processing, payroll, bus/transpor
 - Each student has one current class in this version.
 - A student has at most one attendance status per date.
 - Each mark record belongs to one student, subject, and exam.
-- The progress indicator is informational and uses sample thresholds (75% attendance and 40% average marks).
 - Seeded names, records, and account details are fictional demo data.
 
 ## 9. Acceptance criteria

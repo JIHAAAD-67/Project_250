@@ -1,3 +1,6 @@
+// Package progress turns marks into grades: a letter grade and grade point for
+// each subject, and the GPA for a whole exam. It is plain arithmetic and never
+// touches the database, so it is easy to read and to check by hand.
 package progress
 
 // The grading scale used in Bangladesh's school examinations (PEC, JSC, SSC).
@@ -8,9 +11,6 @@ package progress
 //	70-79   A   4.00      40-49  C  2.00
 //	60-69   A-  3.50      33-39  D  1.00
 //	                       0-32  F  0.00
-//
-// It lives here, next to the attendance rule, because it is the same kind of
-// thing: plain arithmetic with no database, easy to unit-test (grade_test.go).
 var gradeScale = []struct {
 	MinPercent float64
 	Letter     string

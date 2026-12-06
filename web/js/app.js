@@ -264,7 +264,7 @@ async function renderOverview() {
     const recentNotices = noticesData.notices.slice(0, 3);
 
     if (state.user.role === "student") {
-        const item = dashboard.student_progress;
+        const item = dashboard.attendance;
         const profile = dashboard.profile;
         const attendance = item?.attendance_percent == null ? "\u2014" : `${safeNumber(item.attendance_percent)}%`;
         // One row of the profile card. Everything is escaped, and a missing
@@ -640,7 +640,7 @@ async function renderAttendance() {
         const [attendanceData, dashboard] = await Promise.all([api("/api/attendance"), api("/api/dashboard")]);
         const records = attendanceData.records;
         const count = (status) => records.filter((record) => record.status === status).length;
-        const percent = dashboard.student_progress?.attendance_percent;
+        const percent = dashboard.attendance?.attendance_percent;
         const badgeColour = { present: "green", late: "amber", absent: "red" };
         const rows = records.map((record) => {
             const weekday = new Date(`${record.date}T00:00:00`).toLocaleDateString(undefined, { weekday: "long" });

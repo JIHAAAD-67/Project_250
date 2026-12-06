@@ -14,7 +14,7 @@ Go is required by our project brief. Its standard `net/http` package provides a 
 HTML defines the structure, CSS styles it, and JavaScript responds to user actions and calls the Go API. Business rules and permissions are checked on the backend.
 
 ### 4. What is the backend?
-The backend is the server-side program that receives HTTP requests, verifies the user, validates input, reads/writes SQLite records, calculates progress, and returns JSON.
+The backend is the server-side program that receives HTTP requests, verifies the user, validates input, reads/writes SQLite records, calculates grades and attendance, and returns JSON.
 
 ### 5. What is an API?
 An API is a defined way for one part of a system to communicate with another. In this project, JavaScript calls routes such as `GET /api/students` and `POST /api/attendance/bulk`.
@@ -31,7 +31,7 @@ A struct groups related fields into one data type. `Student`, `Class`, and `User
 Go does not have class inheritance in the same style as Java, but it supports methods on types, interfaces, and composition. Our `App` struct has methods that handle requests using its database and session dependencies.
 
 ### 9. Why separate files into folders?
-It separates startup code, database setup, request handlers, progress logic, and browser assets. That makes the program easier to test, explain, and maintain.
+It separates startup code, database setup, request handlers, grade calculations, and browser assets. That makes the program easier to test, explain, and maintain.
 
 ### 10. What is JSON?
 JSON is a text format for sending structured data. The frontend sends JSON in POST/PUT requests, and Go encodes response structs or maps into JSON.
