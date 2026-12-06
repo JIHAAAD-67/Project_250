@@ -139,10 +139,8 @@ func (a *App) Handler() http.Handler {
 	// Exams are not created by hand: every class has one Half Yearly and one
 	// Annual exam, made automatically the first time marks are saved. The
 	// mark sheet is a grid of students by subjects for one class and exam.
-	mux.HandleFunc("GET /api/exams", a.listExams)
 	mux.HandleFunc("GET /api/marks/sheet", a.getMarkSheet)
 	mux.HandleFunc("POST /api/marks/sheet", a.saveMarkSheet)
-	mux.HandleFunc("GET /api/results", a.getResults)
 	mux.HandleFunc("GET /api/report-card", a.getReportCard)
 	// Notices. Only an admin may publish one.
 	mux.HandleFunc("GET /api/notices", a.listNotices)

@@ -43,10 +43,10 @@ Example: marking attendance.
 | `internal/database/database.go` | Creates schema and indexes; inserts idempotent sample data. |
 | `internal/app/app.go` | Registers routes, stores sessions, checks roles, handles JSON helpers and login/logout. |
 | `internal/app/masterdata.go` | Classes, subjects, and student profile handlers. |
-| `internal/app/academics.go` | Attendance, exams, marks, and results handlers. |
+| `internal/app/academics.go` | Attendance and mark sheet handlers. |
 | `internal/app/reports.go` | Dashboard metrics and notices. |
 | `internal/app/studentportal.go` | The student Result page (class highest and position), homework, and monthly fees. |
-| `internal/progress/progress.go` | Pure calculation logic for the attendance percentage and average marks. |
+| `internal/progress/grade.go` | Pure calculation logic for letter grades, grade points and GPA. |
 | `web/index.html` | Login screen and basic application shell. |
 | `web/css/style.css` | Presentation, layouts, and responsive behavior. |
 | `web/js/app.js` | Calls the API and draws the pages. |
@@ -70,5 +70,5 @@ Sessions are stored in the database, sign-in attempts are rate limited, and the 
 - **One API and one origin:** Go serves the frontend from `web/` and exposes `/api/...`, avoiding local CORS setup.
 - **SQL constraints plus handler validation:** the handler provides understandable error messages; database constraints protect integrity if a request path fails to check a rule.
 - **Transactions for related writes:** student profile/account creation and multi-record attendance/marks are all-or-nothing operations.
-- **Computed progress instead of saved warnings:** the indicator is recalculated from current attendance and marks so it does not become stale.
+- **Computed values instead of saved ones:** attendance percentages, grades and GPA are recalculated from current records so they never become stale.
 - **No AI model:** the support rule is deterministic, explainable, and easy to defend in a viva.

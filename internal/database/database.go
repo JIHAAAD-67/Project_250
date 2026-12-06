@@ -546,9 +546,9 @@ func seedDemoData(db *sql.DB) error {
 	}
 
 	// Marks for four students across the three subjects, all out of 100.
-	// STD-00001's low marks (35, 38, 32, 36) are deliberate: together with her 68%
-	// attendance they make the Student Support Indicator show both reasons.
-	// The marks are also spread out enough for class positions to be obvious.
+	// STD-00001's low marks (35, 38, 32, 36) are deliberate: they show failing
+	// grades (D and F) on the result and report card. The marks are also spread
+	// out enough for class positions to be obvious.
 	demoMarks := map[string][]float64{
 		"STD-00001": {35, 38, 32, 36},
 		"STD-00002": {81, 74, 78, 80},

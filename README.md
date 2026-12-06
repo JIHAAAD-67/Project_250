@@ -126,7 +126,7 @@ The login page includes “Use account” buttons to fill the demo credentials a
 - **Grades and GPA** follow the Bangladesh school grading scale: 80–100 A+ (5.00), 70–79 A (4.00), 60–69 A- (3.50), 50–59 B (3.00), 40–49 C (2.00), 33–39 D (1.00), below 33 F (0.00). The GPA is the average grade point of all subjects; failing any one subject makes the GPA 0.00 (F).
 - **Position in class** ranks students by their total for that exam. Students with equal totals share a position, so totals of 367, 313, 313 give positions 1, 2, 2, and the next student is 4th.
 
-The attendance arithmetic lives in `internal/progress/progress.go` and the grading scale in `internal/progress/grade.go`; both have their own unit tests. The result arithmetic is in `internal/app/studentportal.go`.
+The attendance percentage is worked out in `internal/app/reports.go` and the grading scale lives in `internal/progress/grade.go`. The result arithmetic is in `internal/app/studentportal.go`.
 
 ## Project structure
 

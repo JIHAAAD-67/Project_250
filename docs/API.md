@@ -47,7 +47,7 @@ Deletes the server-side session and expires the cookie.
 
 | Method and route | Allowed role | Purpose |
 |---|---|---|
-| `GET /api/dashboard` | Any | Summary metrics for staff; personal progress for a student. |
+| `GET /api/dashboard` | Any | Summary metrics for staff; for a student, their profile and `attendance` (`attendance_records`, `attendance_percent`). |
 | `GET /api/classes` | Any | List classes; a student receives only their own class. |
 | `POST /api/classes` | Admin | Create a class. |
 | `GET /api/subjects` | Any | List subjects. |
@@ -143,11 +143,9 @@ Exams are **not created by hand**. Every class has one Half Yearly exam and one 
 
 | Method and route | Allowed role | Purpose |
 |---|---|---|
-| `GET /api/exams` | Any | List exams; students receive exams for their class. |
 | `GET /api/marks/sheet?class_id=1&exam_type=half_yearly` | Admin / Teacher | The mark sheet: every student in the class, with one mark per subject. |
 | `POST /api/marks/sheet` | Admin / Teacher | Save the boxes that were filled in. |
 | `GET /api/my-result?exam_type=half_yearly` | Student | The student's marks, the class highest per subject, totals and position. |
-| `GET /api/results` | Any | Staff can review results (optional `class_id` filter); a student receives only their own marks. |
 | `GET /api/report-card?exam_type=half_yearly&student_id=7` | Any | One student's report card: profile, marks with `grade` and `grade_point` per subject, `gpa` and overall `grade`, position and the year's attendance. A student always receives their own card (`student_id` is ignored); staff must give `student_id` (`400 invalid_student_id`, `404 student_not_found`). `result` is `null` when the student has no marks for that exam. |
 
 The mark sheet reply lists `subjects` once, and each student's `marks` array lines up with it: `marks[0]` is the first subject, and `null` means no mark has been entered yet.

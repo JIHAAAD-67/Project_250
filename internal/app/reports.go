@@ -1,39 +1,21 @@
 // This file turns stored records into the summaries the user actually reads:
-// the dashboard counters, the Student Support Indicator, and the notice board.
-//
-// The important design decision here is the split of responsibilities:
-//
-//	this file                  - fetches the numbers out of SQLite
-//	internal/progress package  - decides what those numbers mean
-//
-// Keeping the rules in a separate package means the judgement about a student
-// can be unit-tested without a database, and anyone asking "why was this
-// student flagged?" can be shown one short, readable file.
+// the dashboard counters, a student's attendance summary, and the notice board.
 package app
 
 import (
 	"net/http"
 	"strings"
 	"time"
-
-	"school-management/internal/progress"
 )
 
-// StudentProgress is one student's identity plus their calculated summary.
+// AttendanceSummary is a student's attendance across every recorded day.
 //
-// progress.Summary is EMBEDDED: written without a field name, so its fields
-// (status, reasons, attendance_percent and so on) appear as if they belonged to
-// StudentProgress itself, and they land at the top level of the JSON rather
-// than nested inside a "summary" object.
-type StudentProgress struct {
-	StudentID   int64  `json:"student_id"`
-	StudentCode string `json:"student_code"`
-	FullName    string `json:"full_name"`
-	RollNumber  int    `json:"roll_number"`
-	ClassID     int64  `json:"class_id"`
-	ClassName   string `json:"class_name"`
-	Section     string `json:"section"`
-	progress.Summary
+// AttendancePercent is a *pointer* to a float, not a plain float, so that it
+// can be nil. nil becomes null in JSON and means "no attendance recorded yet";
+// a plain 0.0 would wrongly look like "attended 0% of days".
+type AttendanceSummary struct {
+	AttendanceRecords int      `json:"attendance_records"` // how many days were recorded
+	AttendancePercent *float64 `json:"attendance_percent"` // present or late, out of 100
 }
 
 // Notice is one announcement on the notice board.
@@ -56,12 +38,12 @@ func (a *App) dashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	if user.Role == "student" {
 		if user.StudentID == nil {
-			writeJSON(w, http.StatusOK, map[string]any{"student_progress": nil})
+			writeJSON(w, http.StatusOK, map[string]any{"attendance": nil})
 			return
 		}
-		item, err := a.progressForStudent(*user.StudentID)
+		attendance, err := a.attendanceSummary(*user.StudentID)
 		if err != nil {
-			writeError(w, http.StatusInternalServerError, "database_error", "Could not calculate student progress.")
+			writeError(w, http.StatusInternalServerError, "database_error", "Could not load your attendance.")
 			return
 		}
 		// The student dashboard also shows the profile card: name, school ID,
@@ -71,7 +53,7 @@ func (a *App) dashboard(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusInternalServerError, "database_error", "Could not load your profile.")
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"student_progress": item, "profile": profile})
+		writeJSON(w, http.StatusOK, map[string]any{"attendance": attendance, "profile": profile})
 		return
 	}
 
@@ -114,57 +96,25 @@ func (a *App) dashboard(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// progressForStudent calculates the summary for exactly one student.
-func (a *App) progressForStudent(studentID int64) (StudentProgress, error) {
-	var item StudentProgress
-	err := a.db.QueryRow(`
-		SELECT s.id, s.student_code, s.full_name, s.roll_number, s.class_id, c.name, c.section
-		FROM students s JOIN classes c ON c.id = s.class_id WHERE s.id = ?
-	`, studentID).Scan(&item.StudentID, &item.StudentCode, &item.FullName, &item.RollNumber,
-		&item.ClassID, &item.ClassName, &item.Section)
-	if err != nil {
-		return item, err
-	}
-	item.Summary, err = a.calculateProgress(studentID)
-	return item, err
-}
-
-// calculateProgress gathers one student's numbers and hands them to the
-// progress package, which applies the two rules.
-//
-// This function is the bridge between storage and judgement: it collects data
-// but makes no decision, and progress.Calculate decides but reads no database.
-func (a *App) calculateProgress(studentID int64) (progress.Summary, error) {
-	// How many days were recorded, and how many of those the student attended.
-	// Present and late both count as attended: a late student was still there.
-	var totalAttendance, attended int
+// attendanceSummary counts one student's recorded days and works out the
+// percentage they attended. Present and late both count as attended: a late
+// student was still in class.
+func (a *App) attendanceSummary(studentID int64) (AttendanceSummary, error) {
+	var summary AttendanceSummary
+	var attended int
 	err := a.db.QueryRow(`
 		SELECT COUNT(*), COALESCE(SUM(CASE WHEN status IN ('present', 'late') THEN 1 ELSE 0 END), 0)
 		FROM attendance WHERE student_id = ?
-	`, studentID).Scan(&totalAttendance, &attended)
+	`, studentID).Scan(&summary.AttendanceRecords, &attended)
 	if err != nil {
-		return progress.Summary{}, err
+		return summary, err
 	}
-	// Convert each mark to a percentage in SQL, so subjects marked out of 50
-	// and out of 100 can be averaged fairly.
-	rows, err := a.db.Query(`SELECT obtained_marks * 100.0 / full_marks FROM marks WHERE student_id = ? ORDER BY id`, studentID)
-	if err != nil {
-		return progress.Summary{}, err
+	// Guard the division: with no recorded days the percentage stays nil.
+	if summary.AttendanceRecords > 0 {
+		percent := float64(attended) * 100 / float64(summary.AttendanceRecords)
+		summary.AttendancePercent = &percent
 	}
-	defer rows.Close()
-	marks := make([]float64, 0)
-	for rows.Next() {
-		var percentage float64
-		if err := rows.Scan(&percentage); err != nil {
-			return progress.Summary{}, err
-		}
-		marks = append(marks, percentage)
-	}
-	if err := rows.Err(); err != nil {
-		return progress.Summary{}, err
-	}
-	// The rules live in internal/progress/progress.go.
-	return progress.Calculate(totalAttendance, attended, marks), nil
+	return summary, nil
 }
 
 // listNotices returns the latest announcements. Every signed-in role may read

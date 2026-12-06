@@ -151,7 +151,7 @@ A staff member creates an exam for a class, chooses a subject, and submits one o
 
 ### Notices and reports
 
-Notices have a title, body, author, and creation time. Dashboard and progress handlers query recorded values and use the progress package to calculate the indicator.
+Notices have a title, body, author, and creation time. Dashboard handlers query recorded values, and the progress package turns marks into grades and GPA.
 
 ## 11. Testing
 
@@ -173,7 +173,7 @@ Future work could include teacher/class assignments, password recovery, durable 
 
 ## 14. Conclusion
 
-ShikkhaSetu demonstrates a small end-to-end application using Go, browser technologies, and SQLite. It covers persistent student records, attendance, marks, notices, role-based access, and a transparent rule-based indicator. Its value for this course lies not only in the interface but also in the explainable data model, request lifecycle, validation, and testing. The completed report should be updated with the group's details, screenshots, and actual test results from the submitted version.
+ShikkhaSetu demonstrates a small end-to-end application using Go, browser technologies, and SQLite. It covers persistent student records, attendance, marks, notices, role-based access, and a printable report card with grades and GPA. Its value for this course lies not only in the interface but also in the explainable data model, request lifecycle, validation, and testing. The completed report should be updated with the group's details, screenshots, and actual test results from the submitted version.
 
 ## References to complete
 

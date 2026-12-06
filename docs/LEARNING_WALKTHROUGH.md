@@ -59,9 +59,9 @@ Open `saveAttendance()` in `academics.go`. The SQL statement uses `INSERT ... ON
 
 `saveMarks()` checks that full marks are positive and within the configured limit, that obtained marks are between zero and full marks, and that each student is in the class attached to the exam. The `marks` table also has a database `CHECK` constraint as a second safeguard.
 
-## 8. How does the progress calculation stay easy to test?
+## 8. How does the grade calculation stay easy to test?
 
-Open `internal/progress/progress.go`. `Calculate()` receives counts and a list of mark percentages, then returns a summary. It does not read SQLite or HTTP requests; it is a plain calculation. That makes it possible to test examples like 17/25 = 68% without starting the web server.
+Open `internal/progress/grade.go`. `Grade()` receives a percentage and returns the letter grade and grade point, and `GPA()` averages the grade points. They do not read SQLite or HTTP requests; they are plain calculations. That makes it possible to check examples like 72% = A (4.00) without starting the web server.
 
 ## 9. What should you be able to draw on the board?
 
@@ -92,5 +92,5 @@ Try to explain these without reading the answer aloud:
 3. Why must the backend check roles even if a menu item is hidden?
 4. What happens if attendance is saved twice for the same date?
 5. Why is student creation a transaction?
-6. Why does missing data produce `Insufficient data`?
+6. Why is attendance shown as a dash, not 0%, when no days are recorded?
 7. What parts would need improving before a real school could safely use the app?
